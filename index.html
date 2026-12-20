@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wall frame planner</title>
+<title>Wall Frame Planner | AxlePM</title>
 <meta name="claude:search" content="A wall frame planner for laying out picture frames and art on a wall before hanging them. Set the wall by its size or a photo, keep an inventory of empty frames and framed art, then drag frames by hand or auto-arrange them as a gallery wall, grid or row, with shuffle, frame count, locking and layout suggestions. Shows the wall to scale with a sofa or furniture outline and a hanging list of measurements.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131316);--ink:light-dark(#17171a,#f1f1f3);--mute:light-dark(#5b5b64,#a6a6b0);--line:light-dark(#e2e2e7,#2c2c33);--panel:light-dark(#f4f4f6,#1b1b20);--room:light-dark(#d9d5d0,#0b0b0d);--floor:light-dark(#9c7754,#4a3a2b);--acc:light-dark(#2f45ff,#8f9aff);--accink:light-dark(#ffffff,#0b0b14);--warn:light-dark(#c2410c,#fb923c);--good:light-dark(#15803d,#4ade80)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ea,#101a2e);--ink:light-dark(#1b2a4a,#f6f2ea);--mute:light-dark(#5a6478,#a7b0c2);--line:light-dark(#e2dccf,#24324f);--panel:light-dark(#fffdf8,#16223b);--room:light-dark(#ebedf1,#0b1324);--floor:light-dark(#9c7754,#4a3a2b);--acc:light-dark(#1b2a4a,#f2b04a);--accink:light-dark(#f6f2ea,#1b2a4a);--warn:light-dark(#c2410c,#fb923c);--good:light-dark(#15803d,#4ade80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:12px max(16px,2vw);border-bottom:1px solid var(--line)}
 h1{font-size:clamp(24px,3vw,32px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
 h2{font-size:18px;margin:22px 0 10px;line-height:1.2}
@@ -117,14 +117,62 @@ th{color:var(--mute);font-weight:500}
   aside{border-left:0;overflow:visible}
 }
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+
+/* AxlePM tokens applied (see the AxlePM token sheet) */
+:root{--ax-strip:var(--panel);--ax-ink:var(--ink);--ax-mute:var(--mute);--ax-line:var(--line);--ax-hot:light-dark(#96590A,#F2B04A)}
+h1,h2,.pk h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em}
+h1{font-size:28px;font-weight:700;letter-spacing:-.02em}
+h2{font-size:17px;font-weight:700}
+header{background:var(--panel)}
+input,select{border-radius:8px;background:var(--panel)}
+button,.btn{border-radius:999px;background:var(--panel)}
+.tools button:not(.pri){background:var(--panel)}
+button.ghost{background:transparent}
+.item .acts button{border-radius:8px}
+.tabs{background:var(--panel)}
+.tabs button{border-radius:999px}
+.tabs button[aria-selected=true]{background:#F2B04A;color:#1B2A4A}
+.seg{border-radius:999px;background:var(--panel)}
+.seg button{border-radius:999px;background:transparent}
+.seg button[aria-pressed=true]{background:#F2B04A;color:#1B2A4A}
+.card,.fig{border-radius:16px}
+.tools button[aria-pressed=true]{background:#F2B04A;color:#1B2A4A;border-color:transparent}
+
+/* AxlePM rail and footer (see the AxlePM token sheet) */
+.axrail{grid-column:1/-1;background:var(--ax-strip);border-bottom:1px solid var(--ax-line);padding:10px 20px;overflow-x:auto;scrollbar-width:none}
+.axrail::-webkit-scrollbar{display:none}
+.axrail ol{position:relative;display:flex;align-items:center;gap:28px;margin:0;padding:0 72px 0 0;list-style:none;min-width:max-content}
+.axrail ol::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--ax-ink)}
+.axrail ol::after{content:"";position:absolute;right:0;width:56px;top:50%;height:2px;margin-top:-1px;background:repeating-linear-gradient(90deg,var(--ax-strip) 0 6px,transparent 6px 12px)}
+.axrail li{position:relative;display:flex;align-items:center;background:var(--ax-strip);padding:0 8px 0 0}
+.axrail li:first-child{margin-left:12px}
+.axrail li:has(> .axnode){padding:0 4px}
+.axnode{display:block;flex:none;position:relative;width:22px;height:22px;border-radius:50%;border:3px solid var(--ax-ink);background:var(--ax-strip);box-sizing:border-box}
+.axnode.live::after{content:"";position:absolute;inset:2px;border-radius:50%;background:#F2B04A}
+.axrail a{display:flex;align-items:center;gap:8px;color:var(--ax-mute);text-decoration:none;font:500 13px/1.2 Inter,system-ui,sans-serif}
+.axrail a[aria-current=page]{color:var(--ax-ink);font-weight:600}
+.axrail a:hover span:last-child{text-decoration:underline;text-underline-offset:2px}
+.axrail a:focus-visible{outline:2px solid var(--ax-ink);outline-offset:3px;border-radius:999px}
+.axsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:640px){.axrail a:not([aria-current]) span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+.axfoot{grid-column:1/-1;border-top:1px solid var(--ax-line);background:var(--ax-strip);padding:18px 20px 24px;color:var(--ax-mute);font:400 14px/1.5 Inter,system-ui,sans-serif}
+.axfoot a{color:var(--ax-hot);font-weight:500;text-decoration:underline;text-underline-offset:2px}
+.axfoot a:hover{color:var(--ax-ink)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header>
-  <h1>Wall frame planner</h1>
+  <h1>Wall Frame Planner</h1>
   <span class="note" id="saveNote">Saved on this device</span>
 </header>
+<nav class="axrail" aria-label="AxlePM tools"><ol>
+ <li><a href="https://timeline.axlepm.com"><span class="axnode live" aria-hidden="true"></span><span>Timeline Builder</span></a></li>
+ <li><a href="https://frameplanner.axlepm.com" aria-current="page"><span class="axnode live" aria-hidden="true"></span><span>Wall Frame Planner</span></a></li>
+ <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
+ <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
+ <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
+</ol></nav>
 <main>
   <section id="stageWrap" aria-label="Wall">
     <div class="tools">
@@ -165,13 +213,13 @@ th{color:var(--mute);font-weight:500}
 
     <div class="pane" id="p-wall" role="tabpanel">
       <h2>Wall size</h2>
-      <div class="seg" id="unitSeg"><button data-u="in">Inches</button><button data-u="cm">Centimetres</button></div>
+      <div class="seg" id="unitSeg"><button data-u="in">Inches</button><button data-u="cm">Centimeters</button></div>
       <div class="r2">
         <label class="f" for="wW">Width <input id="wW" type="number" inputmode="decimal" min="10" step="any"></label>
         <label class="f" for="wH">Height <input id="wH" type="number" inputmode="decimal" min="10" step="any"></label>
       </div>
       <p class="note" id="photoNote" hidden>Height follows your photo. Set the real width of the wall shown in it.</p>
-      <h2>Photo or colour</h2>
+      <h2>Photo or color</h2>
       <p class="mute">Use a straight-on photo of the wall, cropped to its edges, so frames show to scale.</p>
       <div class="btns" style="margin-bottom:12px">
         <label class="btn" for="wPhoto">Use a wall photo</label>
@@ -179,7 +227,7 @@ th{color:var(--mute);font-weight:500}
       </div>
       <input id="wPhoto" type="file" accept="image/*" hidden>
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">
-        <input id="wColor" type="color" aria-label="Wall colour">
+        <input id="wColor" type="color" aria-label="Wall color">
         <div class="sw" id="wallSw" style="margin:0"></div>
       </div>
       <h2>Furniture below</h2>
@@ -205,7 +253,7 @@ th{color:var(--mute);font-weight:500}
         <button id="nRot" style="margin-bottom:10px" title="Swap width and height" aria-label="Swap width and height">⇄</button>
         <label class="f" for="nH">Height <input id="nH" type="number" inputmode="decimal" step="any"></label>
       </div>
-      <div class="mute" style="margin-bottom:4px">Frame colour</div>
+      <div class="mute" style="margin-bottom:4px">Frame color</div>
       <div class="sw" id="nColor"></div>
       <label class="chk"><input type="checkbox" id="nMat" checked> White mat inside the frame</label>
       <label class="f" for="nName">Name <input id="nName" type="text" placeholder="Living room print"></label>
@@ -317,7 +365,7 @@ function sample(){
   const us = /^en-us$/i.test(navigator.language || '');
   const unit = us ? 'in' : 'cm', m = us ? CM_IN : 1;
   const spec = us ? [[16,20],[11,14],[11,14],[8,10],[12,16],[5,7],[8,10],[20,16]] : [[40,50],[30,40],[30,40],[21,30],[30,40],[13,18],[21,30],[50,40]];
-  const names = ['Coastal print','Sun study','Arches','Leaf sketch','Colour blocks','Postcard','Empty frame','Horizon'];
+  const names = ['Coastal print','Sun study','Arches','Leaf sketch','Color blocks','Postcard','Empty frame','Horizon'];
   const cols = ['black','oak','white','black','walnut','gold','white','black'];
   const mats = [1,1,1,0,1,0,1,1], art = [0,5,1,3,2,4,null,6];
   return {
@@ -795,7 +843,7 @@ function renderSizeSelect(force){
 }
 function swatches(){
   $('nColor').innerHTML = Object.entries(COLORS).map(([n, c], i) => `<label title="${n}"><input type="radio" name="nc" value="${n}" ${i === 0 ? 'checked' : ''} aria-label="${n}"><i style="background:${c}"></i></label>`).join('');
-  $('wallSw').innerHTML = WALLS.map(c => `<label title="Wall colour ${c}"><input type="radio" name="wc" value="${c}" aria-label="Wall colour ${c}"><i style="background:${c}"></i></label>`).join('');
+  $('wallSw').innerHTML = WALLS.map(c => `<label title="Wall color ${c}"><input type="radio" name="wc" value="${c}" aria-label="Wall color ${c}"><i style="background:${c}"></i></label>`).join('');
 }
 function resetForm(){
   edit = null; nArtUrl = null;
@@ -1070,5 +1118,6 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }
 </script>
+<footer class="axfoot"><a href="https://www.linkedin.com/in/alexsmailes/" target="_blank" rel="noopener">Follow me on LinkedIn</a> for new tools.</footer>
 </body>
 </html>
