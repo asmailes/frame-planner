@@ -312,7 +312,7 @@ const add=()=>document.body.appendChild(f);document.body?add():addEventListener(
       <h2>Photo or color</h2>
       <p class="mute">Use a straight-on photo of the wall, cropped to its edges, so frames show to scale.</p>
       <div class="btns" style="margin-bottom:12px">
-        <label class="btn" for="wPhoto">Use a wall photo</label>
+        <button type="button" id="wPhotoBtn">Use a wall photo</button>
         <button id="wPhotoOff" hidden>Remove photo</button>
       </div>
       <input id="wPhoto" type="file" accept="image/*" hidden>
@@ -349,7 +349,7 @@ const add=()=>document.body.appendChild(f);document.body?add():addEventListener(
       <label class="chk"><input type="checkbox" id="nMat" checked> White mat inside the frame</label>
       <label class="f" for="nName">Name <input id="nName" type="text" placeholder="Living room print"></label>
       <div class="btns" style="margin-bottom:12px">
-        <label class="btn" for="nArt" id="nArtLbl">Add art image</label>
+        <button type="button" id="nArtLbl">Add art image</button>
         <button id="nArtOff" hidden>No art</button>
       </div>
       <input id="nArt" type="file" accept="image/*" hidden>
@@ -425,11 +425,11 @@ let ui = {tab:'frames', zone:false};
 let edit = null, nArtUrl = null;
 let db = null, docRef = null, assets = null, cloudOk = false, cloudBusy = false, cloudDirty = false, cloudTimer = 0;
 
-const k = () => S.unit === 'in' ? CM_IN : 1;
-const num = cm => { const v = cm / k(); return S.unit === 'in' ? String(Math.round(v * 4) / 4) : String(Math.round(v)); };
+const k = (unit = S.unit) => unit === 'in' ? CM_IN : 1;
+const num = (cm, unit = S.unit) => { const v = cm / k(unit); return unit === 'in' ? String(Math.round(v * 4) / 4) : String(Math.round(v)); };
 const fmt = cm => num(cm) + ' ' + S.unit;
 const sz = (w, h) => num(w) + ' × ' + num(h) + ' ' + S.unit;
-const toCm = v => (parseFloat(v) || 0) * k();
+const toCm = (v, unit) => (parseFloat(v) || 0) * k(unit);
 const LIFT = () => S.unit === 'in' ? 8 * CM_IN : 20;
 const EYE = () => S.unit === 'in' ? 57 * CM_IN : 145;
 const MINLIFT = 6;
@@ -482,10 +482,32 @@ function fix(s){
 }
 
 /* ---------- persistence ---------- */
+const SOME_UNSAVED = 'This device’s storage is full, so some images won’t be here after you close the page.';
+const NONE_SAVED = 'Changes can’t be saved on this device, so they won’t be here after you close the page.';
+let saveWarning = '';
 function saveLocal(){
+  const was = saveWarning;
+  saveWarning = '';
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
-  catch(e){ try { localStorage.setItem(KEY, JSON.stringify(stripLocal(S))); toast('Images are too large to keep on this device'); } catch(_){} }
+  catch(e){
+    // storage is full: keep as many images as fit, in inventory order, and leave the rest out of the saved copy
+    const inline = u => !!u && u.startsWith('data:');
+    const total = (inline(S.wall.photo) ? 1 : 0) + S.frames.filter(f => inline(f.art)).length;
+    const save = keep => {
+      let n = 0;
+      const drop = u => inline(u) && ++n > keep ? null : u;
+      const c = {...S, wall:{...S.wall, photo:drop(S.wall.photo)}, frames:S.frames.map(f => ({...f, art:drop(f.art)}))};
+      try { localStorage.setItem(KEY, JSON.stringify(c)); return true; } catch(_){ return false; }
+    };
+    let lo = -1, hi = total;
+    while (hi - lo > 1){ const mid = (lo + hi) >> 1; if (save(mid)) lo = mid; else hi = mid; }
+    if (lo >= 0) save(lo);
+    saveWarning = lo < 0 ? NONE_SAVED : lo < total ? SOME_UNSAVED : '';
+  }
+  if (saveWarning){ note(saveWarning === NONE_SAVED ? 'Not saved' : 'Some images aren’t saved'); if (saveWarning !== was) toast(saveWarning); }
+  else if (was) note('Saved on this device');
 }
+const withWarning = t => saveWarning ? t + '. ' + saveWarning : t;
 function stripLocal(s){ const c = JSON.parse(JSON.stringify(s)); if (c.wall.photo && c.wall.photo.startsWith('data:')) c.wall.photo = null; c.frames.forEach(f => { if (f.art && f.art.startsWith('data:')) f.art = null; }); return c; }
 function saveUi(){ try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch(e){} }
 function persist(){
@@ -537,11 +559,14 @@ function change(fn, opts){
   const before = JSON.stringify(S);
   fn();
   if (JSON.stringify(S) === before) { render(); return; }
+  commit(before);
+}
+function commit(before){
   hist.push(before); if (hist.length > 80) hist.shift(); fut = [];
   persist(); render();
 }
-function undo(){ if (!hist.length) return; fut.push(JSON.stringify(S)); S = JSON.parse(hist.pop()); if (sel && !S.frames.some(f => f.id === sel)) sel = null; persist(); render(); }
-function redo(){ if (!fut.length) return; hist.push(JSON.stringify(S)); S = JSON.parse(fut.pop()); persist(); render(); }
+function undo(){ if (!hist.length) return; hideToast(); fut.push(JSON.stringify(S)); S = JSON.parse(hist.pop()); if (sel && !S.frames.some(f => f.id === sel)) sel = null; persist(); render(); }
+function redo(){ if (!fut.length) return; hideToast(); hist.push(JSON.stringify(S)); S = JSON.parse(fut.pop()); persist(); render(); }
 
 let toastT = 0;
 function hideToast(){ const e = $('toast'); clearTimeout(toastT); e.classList.remove('on'); const b = e.querySelector('button'); if (b) b.remove(); }
@@ -711,18 +736,21 @@ function arrange(seed, explicit, style){
   let res = null;
   if (style === 'grid') res = settle(gridRel(items, g, z.w / z.h), fixed, g);
   else if (style === 'row') res = settle(rowRel(items, g), fixed, g);
+  const swapped = !res && style !== 'salon' && items.length > 0;
   if (!res){ const s = salon(items, fixed, g, rng); res = settle(s, fixed, g, true) || s; }
   for (const r of res){ const f = byId(r.id); if (f){ f.x = r.x; f.y = r.y; f.placed = true; } }
   const miss = items.length - res.length;
-  if (miss > 0) toast(miss === 1 ? '1 frame didn’t fit on the wall' : miss + ' frames didn’t fit on the wall');
-  else if (style !== 'salon' && res.length && items.length && style !== S.style) {}
+  const warn = miss > 0 ? (miss === 1 ? '1 frame didn’t fit on the wall.' : miss + ' frames didn’t fit on the wall.')
+    : swapped ? `There’s no room for a ${style} here, so this is a gallery mix.` : '';
+  if (warn) toast(warn);
+  return warn;
 }
 function freeSpot(f){
   const fixed = S.frames.filter(o => o.placed && o.id !== f.id);
   const z = zone();
   const cx = z.x + z.w / 2 - f.w / 2, cy = z.y + z.h / 2 - f.h / 2;
   for (const [ox, oy] of spiral()){ const r = {x:cx + ox, y:cy + oy, w:f.w, h:f.h}; if (ok(r, fixed, S.gap)) return r; }
-  return {x:clamp(cx, 0, S.wall.w - f.w), y:clamp(cy, 0, S.wall.h - f.h)};
+  return {x:clamp(cx, 0, S.wall.w - f.w), y:clamp(cy, 0, S.wall.h - f.h), clash:true};
 }
 
 /* ---------- rendering ---------- */
@@ -849,12 +877,15 @@ function goTab(t){
   if (matchMedia('(max-width:960px)').matches){ const y = $('p-' + t).getBoundingClientRect().top - document.querySelector('.tabs').getBoundingClientRect().bottom; if (y < 0) scrollBy(0, y); }
   else document.querySelector('aside').scrollTop = 0;
 }
+function countLabel(n){
+  const locked = S.frames.filter(f => f.locked && f.placed).length;
+  $('aCountV').textContent = `${n} of ${S.frames.length}` + (locked ? ` (${locked} locked)` : '');
+}
 function renderArrange(){
   document.querySelectorAll('#styleSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === S.style));
   const n = Math.max(1, S.frames.length);
   const c = $('aCount'); c.max = n; S.count = clamp(S.count, 1, n); c.value = S.count;
-  const locked = S.frames.filter(f => f.locked && f.placed).length;
-  $('aCountV').textContent = `${S.count} of ${S.frames.length}` + (locked ? ` (${locked} locked)` : '');
+  countLabel(S.count);
   if (document.activeElement !== $('aGap')) $('aGap').value = num(S.gap);
   const pl = S.frames.filter(f => f.placed).sort((a, b) => a.x - b.x || a.y - b.y);
   $('hang').innerHTML = pl.length ? `<table><thead><tr><th>Frame</th><th>Size</th><th>Left edge</th><th>Top, from floor</th></tr></thead><tbody>${pl.map(f => `<tr><td>${esc(f.name || 'Frame')}</td><td>${esc(sz(f.w, f.h))}</td><td>${esc(fmt(f.x))}</td><td>${esc(fmt(S.wall.h - f.y))}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">Nothing on the wall yet.</p>';
@@ -934,16 +965,16 @@ function renderIdeas(){
   const pk = packages();
   $('pkgs').innerHTML = pk.map((p, i) => `<div class="card pk"><div style="color:var(--ink)">${preview(p)}</div><div><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p><button data-pk="${i}">Try this</button></div></div>`).join('');
   $('pkgs').querySelectorAll('[data-pk]').forEach(btn => btn.onclick = () => {
-    const p = pk[+btn.dataset.pk];
+    const p = pk[+btn.dataset.pk]; let warn = '';
     change(() => {
       S.frames = S.frames.filter(f => !(f.sug && !f.locked));
       const add = p.sizes.map(s => ({id:uid(), name:'Suggested ' + sz(s[0], s[1]), w:s[0], h:s[1], color:'black', mat:true, art:null, placed:false, x:0, y:0, locked:false, sug:true}));
       S.frames.push(...add);
       S.style = p.style;
-      arrange(0, add, p.style);
+      warn = arrange(0, add, p.style);
       S.count = S.frames.filter(f => f.placed).length;
     });
-    toast(`${p.name} added. The new frames are in your inventory.`, true);
+    toast(`${p.name} added. ${warn || 'The new frames are in your inventory.'}`, true);
   });
 }
 function renderWallForm(){
@@ -970,12 +1001,21 @@ function render(){
 }
 
 /* ---------- add / edit form ---------- */
+// The form shows rounded sizes. If a field still shows one of the frame's own sizes, use the exact one.
+function formSize(id, f, unit){
+  const v = $(id).value, own = f ? (id === 'nW' ? [f.w, f.h] : [f.h, f.w]) : [];
+  const same = own.find(cm => num(cm, unit) === v);
+  return same === undefined ? toCm(v, unit) : same;
+}
 function renderSizeSelect(force){
   const sel_ = $('nSize');
-  const u = S.unit;
-  if (!force && sel_.dataset.u === u) return;
+  const u = S.unit, was = sel_.dataset.u;
+  if (!force && was === u) return;
   sel_.dataset.u = u;
+  const f = !force && edit && byId(edit);
+  const dims = f && [formSize('nW', f, was), formSize('nH', f, was)];
   sel_.innerHTML = SIZES[u].map(([a, b]) => `<option value="${a}x${b}">${a} × ${b} ${u}</option>`).join('') + '<option value="custom">Custom size</option>';
+  if (dims){ sel_.value = 'custom'; $('nW').value = num(dims[0]); $('nH').value = num(dims[1]); return; }
   const d = u === 'in' ? '11x14' : '30x40';
   sel_.value = d; const [a, b] = d.split('x'); $('nW').value = a; $('nH').value = b;
 }
@@ -1014,7 +1054,9 @@ async function readImage(file, max){
     const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); // JPEG has no transparency
+    x.drawImage(img, 0, 0, c.width, c.height);
     return {c, w:img.naturalWidth, h:img.naturalHeight};
   } finally { URL.revokeObjectURL(url); }
 }
@@ -1042,9 +1084,12 @@ function bind(){
   $('aClear').onclick = () => { change(() => S.frames.forEach(f => { if (!f.locked) f.placed = false; })); toast('Unlocked frames taken down', true); };
   $('aUnlock').onclick = () => change(() => S.frames.forEach(f => f.locked = false));
   $('styleSeg').onclick = e => { const b = e.target.closest('button'); if (b) change(() => { S.style = b.dataset.s; arrange(0); }); };
-  $('aCount').oninput = e => { S.count = +e.target.value; renderArrange(); };
+  $('aCount').oninput = e => countLabel(+e.target.value);
   $('aCount').onchange = e => change(() => { S.count = +e.target.value; arrange(0); });
-  $('aGap').onchange = e => change(() => { S.gap = Math.max(0, toCm(e.target.value)); arrange(0); });
+  $('aGap').onchange = e => {
+    if (e.target.value === ''){ e.target.value = num(S.gap); return; }
+    change(() => { S.gap = Math.max(0, toCm(e.target.value)); arrange(0); });
+  };
   $('copyHang').onclick = async () => {
     const pl = S.frames.filter(f => f.placed).sort((a, b) => a.x - b.x || a.y - b.y);
     const txt = `Wall ${sz(S.wall.w, S.wall.h)}\n` + pl.map(f => `${f.name || 'Frame'} (${sz(f.w, f.h)}): left edge ${fmt(f.x)} from the left wall, top ${fmt(S.wall.h - f.y)} from the floor`).join('\n');
@@ -1066,9 +1111,11 @@ function bind(){
     S.wall.w = w; keepIn();
   });
   $('wH').onchange = e => okSize(['wW','wH']) && change(() => { S.wall.h = Math.max(30, toCm(e.target.value)); keepIn(); });
-  $('wColor').oninput = e => { S.wall.color = e.target.value; renderStage(); };
+  $('wColor').oninput = e => { $('wall').style.backgroundColor = e.target.value; };
   $('wColor').onchange = e => change(() => { S.wall.color = e.target.value; });
   $('wallSw').onchange = e => change(() => { S.wall.color = e.target.value; });
+  $('wPhotoBtn').onclick = () => $('wPhoto').click();
+  $('nArtLbl').onclick = () => $('nArt').click();
   $('wPhoto').onchange = async e => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
@@ -1076,7 +1123,7 @@ function bind(){
     try {
       const im = await storeImage(file, 1800);
       change(() => { S.wall.photo = im.url; S.wall.pw = im.w; S.wall.ph = im.h; S.wall.h = S.wall.w * im.h / im.w; keepIn(); });
-      toast('Photo set. Now enter the real width of the wall.');
+      toast(saveWarning ? withWarning('Photo set') : 'Photo set. Now enter the real width of the wall.');
       ui.tab = 'wall'; renderTabs(); $('wW').focus();
     } catch(err){ toast('That image couldn’t be opened. Try a JPEG or PNG.'); }
   };
@@ -1106,7 +1153,7 @@ function bind(){
   $('blankB').onclick = () => goTab('ideas');
   $('sDone').onclick = () => { sel = null; render(); };
   $('nAdd').onclick = () => {
-    const w = toCm($('nW').value), h = toCm($('nH').value);
+    const own = edit && byId(edit), w = formSize('nW', own), h = formSize('nH', own);
     if (!(w > 0 && h > 0)){ fieldErr(['nW','nH'], 'Enter a width and height above 0.'); return; }
     if (w < 2 || h < 2){ toast('Frames need to be at least ' + fmt(S.unit === 'in' ? 2.54 : 2)); return; }
     fieldErr(['nW','nH'], '');
@@ -1115,21 +1162,22 @@ function bind(){
     const mat = $('nMat').checked;
     if (edit){
       const id = edit;
-      change(() => { const f = byId(id); if (!f) return; Object.assign(f, {w, h, color, mat, name, art:nArtUrl}); f.sample = false; if (f.placed){ f.x = clamp(f.x, 0, S.wall.w - f.w); f.y = clamp(f.y, 0, S.wall.h - f.h); } });
-      toast('Frame updated'); resetForm(); backTo(id); return;
+      change(() => { const f = byId(id); if (!f) return; Object.assign(f, {w, h, color, mat, name, art:nArtUrl}); f.sample = f.sug = false; if (f.placed){ f.x = clamp(f.x, 0, S.wall.w - f.w); f.y = clamp(f.y, 0, S.wall.h - f.h); } });
+      toast(withWarning('Frame updated')); resetForm(); backTo(id); return;
     }
     const q = clamp(parseInt($('nQty').value) || 1, 1, 30);
     const put = $('nPlace').checked;
+    let left = 0;
     change(() => {
-      if (S.sample && S.frames.every(f => f.sample)) {}
       for (let i = 0; i < q; i++){
         const f = {id:uid(), name: name || (nArtUrl ? 'Art' : 'Frame') + ' ' + sz(w, h), w, h, color, mat, art:nArtUrl, placed:false, x:0, y:0, locked:false};
         S.frames.push(f);
-        if (put){ const r = freeSpot(f); f.x = r.x; f.y = r.y; f.placed = true; }
+        if (put){ const r = freeSpot(f); if (r.clash) left++; else { f.x = r.x; f.y = r.y; f.placed = true; } }
       }
       S.count = Math.max(S.count, S.frames.filter(f => f.placed).length);
     });
-    toast(q === 1 ? 'Frame added' : q + ' frames added');
+    const added = q === 1 ? 'Frame added' : q + ' frames added';
+    toast(withWarning(left ? `${added}. There’s no clear space on the wall for ${q === 1 ? 'it' : left + ' of them'}, so look in your inventory` : added));
     resetForm();
   };
   $('clearAll').onclick = () => { change(() => { S.frames = S.frames.filter(f => !f.sample); S.sample = false; sel = null; S.count = Math.max(1, S.frames.length); }); toast('Sample frames cleared', true); };
@@ -1137,15 +1185,15 @@ function bind(){
   $('inv').onclick = e => {
     const b = e.target.closest('button[data-a]'); if (!b) return;
     const id = b.closest('.item').dataset.id, f = byId(id); if (!f) return;
-    const a = b.dataset.a; let gone = null;
+    const a = b.dataset.a; let gone = null, clash = false;
     const at = S.frames.indexOf(f);
     if (a === 'edit') return startEdit(f);
     change(() => {
       if (a === 'place'){
         if (f.placed){ f.placed = false; f.locked = false; if (sel === id) sel = null; }
-        else { const r = freeSpot(f); f.x = r.x; f.y = r.y; f.placed = true; sel = id; S.count = Math.max(S.count, S.frames.filter(x => x.placed).length); }
+        else { const r = freeSpot(f); f.x = r.x; f.y = r.y; f.placed = true; clash = r.clash; sel = id; S.count = Math.max(S.count, S.frames.filter(x => x.placed).length); }
       }
-      if (a === 'lock'){ f.locked = !f.locked; if (f.locked && !f.placed){ const r = freeSpot(f); f.x = r.x; f.y = r.y; f.placed = true; } }
+      if (a === 'lock'){ f.locked = !f.locked; if (f.locked && !f.placed){ const r = freeSpot(f); f.x = r.x; f.y = r.y; f.placed = true; clash = r.clash; } }
       if (a === 'dup'){ const c = {...f, id:uid(), placed:false, locked:false, name:f.name}; S.frames.splice(S.frames.indexOf(f) + 1, 0, c); }
       if (a === 'del'){ gone = f.name || 'Frame'; S.frames = S.frames.filter(x => x.id !== id); if (sel === id) sel = null; if (edit === id) resetForm(); }
     });
@@ -1153,13 +1201,19 @@ function bind(){
     const rows = document.querySelectorAll('.item'), row = gone ? rows[Math.min(at, rows.length - 1)] : document.querySelector(`.item[data-id="${id}"]`);
     if (row) row.querySelector(`[data-a=${a}]`).focus({preventScroll:true});
     if (gone) toast(gone + ' deleted', true);
+    else if (clash) toast('There’s no clear space on the wall, so this frame overlaps others or furniture.', true);
   };
 
   $('sLock').onclick = () => { const id = sel; change(() => { const f = byId(id); if (f) f.locked = !f.locked; }); };
   $('sRot').onclick = () => { const id = sel; change(() => { const f = byId(id); if (!f) return; const cx = f.x + f.w / 2, cy = f.y + f.h / 2; [f.w, f.h] = [f.h, f.w]; f.x = clamp(cx - f.w / 2, 0, S.wall.w - f.w); f.y = clamp(cy - f.h / 2, 0, S.wall.h - f.h); }); };
   $('sOff').onclick = () => { const id = sel; change(() => { const f = byId(id); if (f){ f.placed = false; f.locked = false; } sel = null; }); };
-  $('sX').onchange = e => { const id = sel; change(() => { const f = byId(id); if (f) f.x = clamp(toCm(e.target.value), 0, S.wall.w - f.w); }); };
-  $('sY').onchange = e => { const id = sel; change(() => { const f = byId(id); if (f) f.y = clamp(S.wall.h - toCm(e.target.value), 0, S.wall.h - f.h); }); };
+  const typedPos = (id, show, set) => { $(id).onchange = e => {
+    const fid = sel, v = e.target.value;
+    if (v !== '') change(() => { const f = byId(fid); if (f) set(f, toCm(v)); });
+    const f = byId(fid); if (f) e.target.value = num(show(f));
+  }; };
+  typedPos('sX', f => f.x, (f, v) => { f.x = clamp(v, 0, S.wall.w - f.w); });
+  typedPos('sY', f => S.wall.h - f.y, (f, v) => { f.y = clamp(S.wall.h - v, 0, S.wall.h - f.h); });
 
   // dragging
   const wall = $('wall');
@@ -1167,7 +1221,10 @@ function bind(){
   wall.addEventListener('focusin', e => { const el = e.target.closest('.fr'); if (el && !restoring && sel !== el.dataset.id) pick(el); });
   wall.addEventListener('keydown', e => { const el = e.target.closest('.fr'); if (el && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); pick(el); } });
   wall.addEventListener('pointerdown', e => {
-    const el = e.target.closest('.fr');
+    let el = e.target.closest('.fr');
+    // finish a typed position first, so it goes to the frame it was typed for. That can redraw the wall, so find the frame again.
+    const a = document.activeElement;
+    if (a === $('sX') || a === $('sY')){ const id = el && el.dataset.id; a.blur(); if (id) el = wall.querySelector(`.fr[data-id="${id}"]`); }
     if (!el){ if (sel){ sel = null; renderStage(); renderSel(); } return; }
     const f = byId(el.dataset.id); if (!f) return;
     if (sel !== f.id) pick(el);
@@ -1190,7 +1247,7 @@ function bind(){
     const up = () => {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
       dragging = false; el.classList.remove('drag'); drawGuides([]);
-      if (moved){ hist.push(before); if (hist.length > 80) hist.shift(); fut = []; persist(); render(); } else renderStage();
+      if (moved){ hideToast(); commit(before); } else renderStage();
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   });
@@ -1201,13 +1258,16 @@ function bind(){
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && e.key.toLowerCase() === 'y'){ e.preventDefault(); redo(); return; }
+    if (mod || e.altKey) return;
+    if (e.key === 'Escape'){ if (sel){ sel = null; render(); } return; }
+    // the rest act on the selected frame, so leave them alone while another control has focus
+    if (t !== document.body && !(t.closest && t.closest('#stage,#selbar'))) return;
     const f = sel && byId(sel); if (!f || !f.placed) return;
     const st = (e.shiftKey ? 5 : 1) * (S.unit === 'in' ? CM_IN / 4 : 0.5);
     const d = {ArrowLeft:[-st, 0], ArrowRight:[st, 0], ArrowUp:[0, -st], ArrowDown:[0, st]}[e.key];
     if (d && !f.locked){ e.preventDefault(); change(() => { f.x = clamp(f.x + d[0], 0, S.wall.w - f.w); f.y = clamp(f.y + d[1], 0, S.wall.h - f.h); }); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && !f.locked){ e.preventDefault(); change(() => { f.placed = false; sel = null; }); }
     else if (e.key.toLowerCase() === 'l'){ change(() => { f.locked = !f.locked; }); }
-    else if (e.key === 'Escape'){ sel = null; render(); }
   });
 
   const ro = new ResizeObserver(() => { if (!dragging) renderStage(); });
