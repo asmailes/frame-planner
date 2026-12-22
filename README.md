@@ -1,4 +1,4 @@
-# Wall frame planner
+# Plumb
 
 A single-page web app for planning picture frames on a wall. Works on desktop and phone browsers.
 

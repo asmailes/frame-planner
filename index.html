@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wall Frame Planner | AxlePM</title>
+<title>Plumb | AxlePM</title>
 <meta name="claude:search" content="A wall frame planner for laying out picture frames and art on a wall before hanging them. Set the wall by its size or a photo, keep an inventory of empty frames and framed art, then drag frames by hand or auto-arrange them as a gallery wall, grid or row, with shuffle, frame count, locking and layout suggestions. Shows the wall to scale with a sofa or furniture outline and a hanging list of measurements.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -224,7 +224,7 @@ header.axh{align-items:center;gap:6px 18px;min-height:52px;padding:6px 20px;flex
 .axh .axrail li:first-child{margin-left:4px}
 @media(max-width:640px){header.axh{flex-wrap:wrap;padding:8px 12px}.axh .axrail{order:3;flex-basis:100%;padding:2px 0 4px}}
 </style>
-<link rel="canonical" href="https://axlepm.com/frameplanner">
+<link rel="canonical" href="https://axlepm.com/plumb">
 <script>
 /* One-time handoff of work saved at the old address (frameplanner.axlepm.com). Browsers keep storage per address,
    so a hidden frame there sends it over. It's applied on the reload, before the tool starts. */
@@ -235,7 +235,7 @@ const inc=L.getItem(IN);if(inc!==null){L.removeItem(IN);const d=JSON.parse(inc);
 if(L.getItem(DONE))return;
 const had=L.getItem(MAIN)!==null;let touched=false;const t=()=>{touched=true};
 addEventListener("pointerdown",t,true);addEventListener("keydown",t,true);
-const f=document.createElement("iframe");f.hidden=true;f.title="Saved work from the old address";f.src="https://frameplanner.axlepm.com/frameplanner/move.html";
+const f=document.createElement("iframe");f.hidden=true;f.title="Saved work from the old address";f.src="https://frameplanner.axlepm.com/plumb/move.html";
 addEventListener("message",e=>{
 if(e.origin!=="https://frameplanner.axlepm.com"||e.source!==f.contentWindow||!e.data||e.data.type!=="axlepm-move")return;
 try{const d=e.data.data||{},out={};
@@ -253,15 +253,15 @@ const add=()=>document.body.appendChild(f);document.body?add():addEventListener(
 <header class="axh">
   <a class="axb" href="https://axlepm.com" aria-label="AxlePM home"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1B2A4A"/><g stroke="#F6F2EA" stroke-linecap="round"><line x1="13" y1="32" x2="51" y2="32" stroke-width="3.5"/><line x1="22.5" y1="15.5" x2="41.5" y2="48.5" stroke-width="3.5"/><line x1="22.5" y1="48.5" x2="41.5" y2="15.5" stroke-width="3.5"/><circle cx="32" cy="32" r="19" fill="none" stroke-width="6"/></g><circle cx="32" cy="32" r="8" fill="#F2B04A"/></svg><b>Axle<span>PM</span></b></a>
   <nav class="axrail" aria-label="AxlePM tools"><ol>
-   <li><a href="https://axlepm.com/timeline"><span class="axnode live" aria-hidden="true"></span><span>Timeline Builder</span></a></li>
-   <li><a href="https://axlepm.com/frameplanner" aria-current="page"><span class="axnode live" aria-hidden="true"></span><span>Wall Frame Planner</span></a></li>
+   <li><a href="https://axlepm.com/timeline"><span class="axnode live" aria-hidden="true"></span><span>Roadmap</span></a></li>
+   <li><a href="https://axlepm.com/plumb" aria-current="page"><span class="axnode live" aria-hidden="true"></span><span>Plumb</span></a></li>
    <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
    <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
    <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
   </ol></nav>
   <div class="axr"><span class="note" id="saveNote">Saved on this device</span></div>
 </header>
-<h1 class="axsr">Wall Frame Planner</h1>
+<h1 class="axsr">Plumb</h1>
 <main>
   <section id="stageWrap" aria-label="Wall">
     <div class="tools">
