@@ -9,18 +9,18 @@
           "value": "frameplanner.axlepm.com"
         }
       ],
-      "destination": "https://axlepm.com/frameplanner",
+      "destination": "https://axlepm.com/plumb",
       "permanent": true
     },
     {
-      "source": "/:path((?!frameplanner(?:/|$)).*)",
+      "source": "/:path((?!plumb(?:/|$)).*)",
       "has": [
         {
           "type": "host",
           "value": "frameplanner.axlepm.com"
         }
       ],
-      "destination": "https://axlepm.com/frameplanner",
+      "destination": "https://axlepm.com/plumb",
       "permanent": true
     },
     {
@@ -31,32 +31,32 @@
           "value": "frame-planner-nine.vercel.app"
         }
       ],
-      "destination": "https://axlepm.com/frameplanner",
+      "destination": "https://axlepm.com/plumb",
       "permanent": true
     },
     {
-      "source": "/:path((?!frameplanner(?:/|$)).*)",
+      "source": "/:path((?!plumb(?:/|$)).*)",
       "has": [
         {
           "type": "host",
           "value": "frame-planner-nine.vercel.app"
         }
       ],
-      "destination": "https://axlepm.com/frameplanner",
+      "destination": "https://axlepm.com/plumb",
       "permanent": true
     }
   ],
   "rewrites": [
     {
-      "source": "/frameplanner/move.html",
+      "source": "/plumb/move.html",
       "destination": "/move.html"
     },
     {
-      "source": "/frameplanner",
+      "source": "/plumb",
       "destination": "/index.html"
     },
     {
-      "source": "/frameplanner/",
+      "source": "/plumb/",
       "destination": "/index.html"
     }
   ]
