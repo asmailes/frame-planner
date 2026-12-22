@@ -171,6 +171,28 @@ header.axh{align-items:center;gap:6px 18px;min-height:52px;padding:6px 20px;flex
 @media(max-width:640px){header.axh{flex-wrap:wrap;padding:8px 12px}.axh .axrail{order:3;flex-basis:100%;padding:2px 0 4px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="canonical" href="https://axlepm.com/frameplanner">
+<script>
+/* One-time handoff of work saved at the old address (frameplanner.axlepm.com). Browsers keep storage per address,
+   so a hidden frame there sends it over. It's applied on the reload, before the tool starts. */
+(()=>{try{
+if(location.origin!=="https://axlepm.com")return;
+const L=localStorage,DONE="axlepm:moved:frameplanner",IN="axlepm:incoming:frameplanner",MAIN="wfp.v1";
+const inc=L.getItem(IN);if(inc!==null){L.removeItem(IN);const d=JSON.parse(inc);for(const k in d)L.setItem(k,d[k])}
+if(L.getItem(DONE))return;
+const had=L.getItem(MAIN)!==null;let touched=false;const t=()=>{touched=true};
+addEventListener("pointerdown",t,true);addEventListener("keydown",t,true);
+const f=document.createElement("iframe");f.hidden=true;f.title="Saved work from the old address";f.src="https://frameplanner.axlepm.com/frameplanner/move.html";
+addEventListener("message",e=>{
+if(e.origin!=="https://frameplanner.axlepm.com"||e.source!==f.contentWindow||!e.data||e.data.type!=="axlepm-move")return;
+try{const d=e.data.data||{},out={};
+for(const k of ["wfp.v1", "wfp.ui"])if(typeof d[k]==="string"&&(k===MAIN||L.getItem(k)===null))out[k]=d[k];
+if(MAIN in out&&(had||touched)&&!confirm("Work you saved at this tool's old address was found. Open it here? It replaces what's on screen now."))delete out[MAIN];
+if(Object.keys(out).length)L.setItem(IN,JSON.stringify(out));
+L.setItem(DONE,"1");f.remove();if(Object.keys(out).length)location.reload()}catch(x){}});
+const add=()=>document.body.appendChild(f);document.body?add():addEventListener("DOMContentLoaded",add);
+}catch(e){}})();
+</script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -178,8 +200,8 @@ header.axh{align-items:center;gap:6px 18px;min-height:52px;padding:6px 20px;flex
 <header class="axh">
   <a class="axb" href="https://axlepm.com" aria-label="AxlePM home"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1B2A4A"/><g stroke="#F6F2EA" stroke-linecap="round"><line x1="13" y1="32" x2="51" y2="32" stroke-width="3.5"/><line x1="22.5" y1="15.5" x2="41.5" y2="48.5" stroke-width="3.5"/><line x1="22.5" y1="48.5" x2="41.5" y2="15.5" stroke-width="3.5"/><circle cx="32" cy="32" r="19" fill="none" stroke-width="6"/></g><circle cx="32" cy="32" r="8" fill="#F2B04A"/></svg><b>Axle<span>PM</span></b></a>
   <nav class="axrail" aria-label="AxlePM tools"><ol>
-   <li><a href="https://timeline.axlepm.com"><span class="axnode live" aria-hidden="true"></span><span>Timeline Builder</span></a></li>
-   <li><a href="https://frameplanner.axlepm.com" aria-current="page"><span class="axnode live" aria-hidden="true"></span><span>Wall Frame Planner</span></a></li>
+   <li><a href="https://axlepm.com/timeline"><span class="axnode live" aria-hidden="true"></span><span>Timeline Builder</span></a></li>
+   <li><a href="https://axlepm.com/frameplanner" aria-current="page"><span class="axnode live" aria-hidden="true"></span><span>Wall Frame Planner</span></a></li>
    <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
    <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
    <li><span class="axnode" aria-hidden="true"></span><span class="axsr">Coming soon</span></li>
