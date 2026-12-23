@@ -209,9 +209,11 @@ button.ghost{background:transparent}
 .axfoot{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 18px;border-top:1px solid var(--ax-line);background:var(--ax-strip);padding:8px 20px;color:var(--ax-mute);font:400 13px/20px Inter,system-ui,sans-serif}
 .axlegal{display:flex;flex-wrap:wrap;gap:0 18px}
 .axfoot a{color:var(--ax-hot);font-weight:500;text-decoration:underline;text-underline-offset:2px}
+.axfoot .axsub{margin-left:14px;padding:2px 10px;border:1px solid currentColor;border-radius:999px;text-decoration:none}
 .axfoot a:hover{color:var(--ax-ink)}
 /* Phone: the short "LinkedIn" label keeps it to one line, with links tall enough to tap */
-@media(max-width:640px){.axfoot{padding:2px 16px;gap:0 12px}.axfoot .axlong{display:none}.axlegal{gap:0 12px}.axfoot a{display:inline-flex;align-items:center;min-height:44px}}
+@media(max-width:640px){.axfoot{padding:2px 16px;gap:0 12px}.axfoot .axlong{display:none}.axlegal{gap:0 12px}.axfoot a{display:inline-flex;align-items:center;min-height:44px}.axfoot .axsub{margin-left:12px;padding:0;border:0}}
+@media(max-width:389px){.axfoot{padding:2px 6px;gap:0 5px;font-size:12px}.axlegal{gap:0 5px}.axfoot .axsub{margin-left:5px}}
 
 /* One bar: brand | rail | status (same as the other AxlePM tools) */
 header.axh{align-items:center;gap:6px 18px;min-height:52px;padding:6px 20px;flex-wrap:nowrap}
@@ -248,6 +250,8 @@ const add=()=>document.body.appendChild(f);document.body?add():addEventListener(
 </script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
+<!-- Email sign-up, shared by every AxlePM tool. It lives in the axlepm.com project and only loads there. -->
+<script defer src="/updates.js"></script>
 </head>
 <body>
 <header class="axh">
@@ -1331,6 +1335,6 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }
 </script>
-<footer class="axfoot"><span><a href="https://www.linkedin.com/in/alexsmailes/" target="_blank" rel="noopener"><span class="axlong">Follow me on </span>LinkedIn</a><span class="axlong"> for new tools.</span></span><nav class="axlegal" aria-label="About and policies"><a href="https://axlepm.com/about">About</a><a href="mailto:hello@axlepm.com">Contact</a><a href="https://axlepm.com/privacy">Privacy</a><a href="https://axlepm.com/terms">Terms</a></nav></footer>
+<footer class="axfoot"><span><a href="https://www.linkedin.com/in/alexsmailes/" target="_blank" rel="noopener"><span class="axlong">Follow me on </span>LinkedIn</a><span class="axlong"> for new tools.</span><a class="axsub" href="https://axlepm.com/updates">Subscribe<span class="axlong"> for updates</span></a></span><nav class="axlegal" aria-label="About and policies"><a href="https://axlepm.com/about">About</a><a href="mailto:hello@axlepm.com">Contact</a><a href="https://axlepm.com/privacy">Privacy</a><a href="https://axlepm.com/terms">Terms</a></nav></footer>
 </body>
 </html>
