@@ -215,10 +215,10 @@ Work on one commit at a time. After each, open `index.html` in a browser and che
 - [x] B10: replace `light-dark()` with plain tokens plus a `prefers-color-scheme: dark` block; confirm both themes look unchanged
 
 **Commit 4: Remove dead code**
-- [ ] D2: dead and duplicated CSS, with before/after screenshots
-- [ ] D3: `opts`, `kind`, `S.sample`
-- [ ] D1: delete the cloud and hot-reload code and the `claude:search` meta tag
-- [ ] S2: narrow `artUrl()` to `gen:` and `data:image/`
+- [x] D2: dead and duplicated CSS, with before/after screenshots
+- [x] D3: `opts`, `kind`, `S.sample`
+- [x] D1: delete the cloud and hot-reload code and the `claude:search` meta tag
+- [x] S2: narrow `artUrl()` to `gen:` and `data:image/`
 
 **Commit 5: Deduplicate helpers** (no behaviour change)
 - [ ] A5: `clampIn`, `putUp`, `takeDown`, `placedSorted`, `TABS`, `ICON.lock`, `UNIT` table, delegated handlers
