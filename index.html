@@ -438,6 +438,7 @@ function gen(n){
 function artUrl(a){
   if (typeof a !== 'string') return null;
   if (a.startsWith('gen:')) return gen(+a.slice(4) || 0);
+  if (a.startsWith('img:')) return IMG.get(a) || null;
   return a.startsWith('data:image/') ? a : null;
 }
 const cssUrl = u => 'url("' + u.replace(/["\\\n]/g, '') + '")';
@@ -524,6 +525,71 @@ function persist(){
 }
 function saveNow(){ if (!saveT) return; clearTimeout(saveT); saveT = 0; saveLocal(); }
 function note(t){ $('saveNote').textContent = t; }
+
+/* ---------- images ---------- */
+// Uploaded images are kept in IndexedDB, and the layout holds short 'img:' references to them. Where IndexedDB
+// isn't available, or an image can't be stored there, the layout holds the image itself as a data URL.
+const IMG = new Map(); // reference -> data URL
+let imgDb = null, imgReady = null;
+function imgOpen(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('plumb-img', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('img');
+    r.onsuccess = () => res(r.result); r.onerror = rej;
+    setTimeout(rej, 3000); // some browsers never answer
+  });
+}
+function imgTx(mode, fn){
+  return new Promise((res, rej) => {
+    const t = imgDb.transaction('img', mode, {durability:'strict'}), r = fn(t.objectStore('img'));
+    t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = rej;
+  });
+}
+async function imgPut(url){
+  if (!imgDb) return url;
+  const ref = 'img:' + uid() + uid();
+  try { await imgTx('readwrite', st => { st.put(url, ref); }); } catch(e){ return url; }
+  IMG.set(ref, url);
+  return ref;
+}
+const imgUsed = () => [S.wall.photo, ...S.frames.map(f => f.art)].filter(Boolean);
+async function imgLoad(){
+  const need = [...new Set(imgUsed())].filter(a => a.startsWith('img:') && !IMG.has(a));
+  if (!imgDb || !need.length) return;
+  await Promise.all(need.map(async ref => { try { const u = await imgTx('readonly', st => st.get(ref)); if (u) IMG.set(ref, u); } catch(e){} }));
+  const show = () => dragging ? setTimeout(show, 200) : render();
+  show();
+}
+// Move images saved inside the layout by earlier versions. The layout is only saved without them once they're stored.
+async function imgMigrate(){
+  const moved = new Map();
+  for (const u of new Set(imgUsed().filter(a => a.startsWith('data:')))){ const ref = await imgPut(u); if (ref !== u) moved.set(u, ref); }
+  if (!moved.size) return;
+  const swap = a => moved.get(a) || a;
+  S.wall.photo = swap(S.wall.photo); S.frames.forEach(f => { f.art = swap(f.art); }); nArtUrl = swap(nArtUrl);
+  saveLocal();
+}
+// Delete images that nothing uses any more. Only runs when no other tab is open, because its undo history may need them.
+async function imgSweep(){
+  try {
+    const text = [JSON.stringify(S), localStorage.getItem(KEY), localStorage.getItem(KEY + '.bad'), nArtUrl, ...hist, ...fut].join(' ');
+    const keep = new Set(text.match(/img:\w+/g));
+    const gone = (await imgTx('readonly', st => st.getAllKeys())).filter(ref => !keep.has(ref));
+    if (gone.length) await imgTx('readwrite', st => { gone.forEach(ref => st.delete(ref)); });
+  } catch(e){}
+}
+async function imgStart(){
+  // the handoff from the old address only passes on the layout, so images have to stay inside it there
+  if (location.hostname === 'frameplanner.axlepm.com') return;
+  try { imgDb = await imgOpen(); } catch(e){ return; }
+  await imgLoad();
+  if (navigator.locks){
+    try { await navigator.locks.request('plumb-img', {ifAvailable:true}, lock => lock && imgSweep()); } catch(e){}
+    // held until the tab closes, to tell other tabs this one is open
+    await new Promise(res => navigator.locks.request('plumb-img', {mode:'shared'}, () => { res(); return new Promise(() => {}); }).catch(res));
+  }
+  await imgMigrate();
+}
 
 /* ---------- history ---------- */
 function normalize(){ S.count = clamp(S.count, 1, Math.max(1, S.frames.length)); }
@@ -742,6 +808,16 @@ function frameStyle(f, sc){
   const m = f.mat ? Math.min(f.w, f.h) * 0.13 * sc : 0;
   return {b, m};
 }
+// Setting a large image as a background is slow, so do it once per image and copy the element after that.
+const artEls = new Map();
+function artEl(art){
+  let a = artEls.get(art);
+  if (!a){
+    a = document.createElement('div'); a.className = 'art';
+    const u = artUrl(art); if (u){ a.style.backgroundImage = cssUrl(u); artEls.set(art, a); }
+  }
+  return a.cloneNode();
+}
 function buildFrame(f, sc){
   const el = document.createElement('div');
   el.className = 'fr' + (f.locked ? ' locked' : '') + (sel === f.id ? ' sel' : '');
@@ -750,10 +826,8 @@ function buildFrame(f, sc){
   const {b, m} = frameStyle(f, sc);
   Object.assign(el.style, {left: f.x * sc + 'px', top: f.y * sc + 'px', width: f.w * sc + 'px', height: f.h * sc + 'px', borderWidth: b + 'px', borderColor: COLORS[f.color], padding: m + 'px'});
   if (f.color === 'white') el.style.outline = sel === f.id ? '' : '1px solid rgba(0,0,0,.1)';
-  const a = document.createElement('div'); a.className = 'art';
-  const u = artUrl(f.art);
-  if (u) a.style.backgroundImage = cssUrl(u);
-  else { a.classList.add('empty'); const iw = f.w * sc - 2 * (b + m); if (iw >= 52){ a.style.fontSize = clamp(iw * 0.16, 10, 15) + 'px'; a.textContent = sz(f.w, f.h); } }
+  const a = artEl(f.art);
+  if (!artUrl(f.art)){ a.classList.add('empty'); const iw = f.w * sc - 2 * (b + m); if (iw >= 52){ a.style.fontSize = clamp(iw * 0.16, 10, 15) + 'px'; a.textContent = sz(f.w, f.h); } }
   el.appendChild(a);
   el.title = (f.name || 'Frame') + ', ' + sz(f.w, f.h);
   if (f.locked){ const l = document.createElement('div'); l.className = 'lk'; l.innerHTML = ICON.lock; el.appendChild(l); }
@@ -767,6 +841,7 @@ const FURN_SVG = {
   Desk:'<rect x="0" y="0" width="100" height="10" fill="currentColor"/><rect x="2" y="10" width="34" height="90" fill="currentColor"/><rect x="92" y="10" width="6" height="90" fill="currentColor"/>',
   Mantel:'<rect x="0" y="0" width="100" height="14" fill="currentColor"/><rect x="6" y="14" width="16" height="86" fill="currentColor"/><rect x="78" y="14" width="16" height="86" fill="currentColor"/><rect x="22" y="14" width="56" height="10" fill="currentColor"/>'
 };
+let wallUrl = null;
 function renderStage(){
   const st = $('stage');
   const W = S.wall.w, H = S.wall.h;
@@ -777,7 +852,7 @@ function renderStage(){
   wall.style.width = W * scale + 'px'; wall.style.height = H * scale + 'px';
   wall.style.backgroundColor = S.wall.color;
   const pu = artUrl(S.wall.photo);
-  wall.style.backgroundImage = pu ? cssUrl(pu) : '';
+  if (wallUrl !== pu){ wallUrl = pu; wall.style.backgroundImage = pu ? cssUrl(pu) : ''; }
   const act = document.activeElement, keep = act && act.classList.contains('fr') ? act.dataset.id : null;
   wall.querySelectorAll('.fr,.gd').forEach(e => e.remove());
   const F = S.furn, fu = $('furn');
@@ -1039,7 +1114,8 @@ async function readImage(file, max){
 }
 async function storeImage(file){
   const {c, w, h} = await readImage(file, 1000);
-  return {url:c.toDataURL('image/jpeg', 0.8), w, h};
+  await imgReady;
+  return {url:await imgPut(c.toDataURL('image/jpeg', 0.8)), w, h};
 }
 
 /* ---------- events ---------- */
@@ -1316,7 +1392,7 @@ function otherTab(e){
   let st = null; try { st = fix(JSON.parse(e.newValue)); } catch(_){}
   if (!st || st.t <= (S.t || 0)) return;
   clearTimeout(saveT); saveT = 0;
-  S = st; hist = []; fut = []; normalize(); render();
+  S = st; hist = []; fut = []; normalize(); render(); imgLoad();
   toast('Updated from another tab');
 }
 function start(){
@@ -1342,6 +1418,7 @@ function start(){
   addEventListener('storage', otherTab);
   addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+  imgReady = imgStart();
 }
 start();
 }

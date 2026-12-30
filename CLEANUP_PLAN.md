@@ -230,8 +230,8 @@ Work on one commit at a time. After each, open `index.html` in a browser and che
 - [x] S3: debounced save with `pagehide`/`visibilitychange` flush
 
 **Commit 7: Move images out of state**
-- [ ] A1: `IMG` map + IndexedDB store, `img:` references, one-time migration of existing `data:` URLs, orphan cleanup, fallback when IndexedDB is unavailable
-- [ ] Re-measure: a nudge with a wall photo and 15 art frames should take under 10 ms, and saved `wfp.v1` should be a few KB
+- [x] A1: `IMG` map + IndexedDB store, `img:` references, one-time migration of existing `data:` URLs, orphan cleanup, fallback when IndexedDB is unavailable
+- [x] Re-measure: a nudge with a wall photo and 15 art frames should take under 10 ms, and saved `wfp.v1` should be a few KB
 
 **Commit 8: Hosting and docs**
 - [ ] S1: security headers in `vercel.json`; verify the handoff iframe on a preview deployment
