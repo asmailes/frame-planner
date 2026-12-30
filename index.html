@@ -571,7 +571,7 @@ function commit(before){
   hist.push(before); if (hist.length > 80) hist.shift(); fut = [];
   persist(); render();
 }
-function undo(){ if (!hist.length) return; hideToast(); fut.push(JSON.stringify(S)); S = JSON.parse(hist.pop()); if (sel && !S.frames.some(f => f.id === sel)) sel = null; persist(); render(); }
+function undo(){ if (!hist.length) return; hideToast(); fut.push(JSON.stringify(S)); S = JSON.parse(hist.pop()); persist(); render(); }
 function redo(){ if (!fut.length) return; hideToast(); hist.push(JSON.stringify(S)); S = JSON.parse(fut.pop()); persist(); render(); }
 
 let toastT = 0;
@@ -1003,6 +1003,8 @@ function renderTabs(){
   ['wall','frames','arrange','ideas'].forEach(t => $('p-' + t).hidden = t !== ui.tab);
 }
 function render(){
+  if (sel && !byId(sel)) sel = null;
+  if (edit && !byId(edit)) resetForm();
   renderUnits(); renderStage(); renderSel(); renderTabs(); renderWallForm(); renderInv(); renderArrange(); renderIdeas(); renderSizeSelect(false);
 }
 
@@ -1095,6 +1097,7 @@ function bind(){
   $('aGap').onchange = e => {
     if (e.target.value === ''){ e.target.value = num(S.gap); return; }
     change(() => { S.gap = Math.max(0, toCm(e.target.value)); arrange(0); });
+    e.target.value = num(S.gap);
   };
   $('copyHang').onclick = async () => {
     const pl = S.frames.filter(f => f.placed).sort((a, b) => a.x - b.x || a.y - b.y);
@@ -1111,12 +1114,14 @@ function bind(){
 
   $('unitSeg').onclick = e => { const b = e.target.closest('button'); if (b) change(() => { S.unit = b.dataset.u; }); };
   const okSize = ids => { const bad = ids.some(i => !(parseFloat($(i).value) > 0)); fieldErr(ids, bad ? 'Enter a width and height above 0.' : ''); return !bad; };
-  $('wW').onchange = e => okSize(['wW','wH']) && change(() => {
-    const w = Math.max(30, toCm(e.target.value));
+  // a focused field is skipped when the form redraws, so show the size that was actually used
+  const typedSize = (id, ids, show, set) => { $(id).onchange = e => { if (!okSize(ids)) return; change(() => set(toCm(e.target.value))); e.target.value = num(show()); }; };
+  typedSize('wW', ['wW','wH'], () => S.wall.w, v => {
+    const w = clamp(v, 30, 3000);
     if (S.wall.photo && S.wall.pw) S.wall.h = w * S.wall.ph / S.wall.pw;
     S.wall.w = w; keepIn();
   });
-  $('wH').onchange = e => okSize(['wW','wH']) && change(() => { S.wall.h = Math.max(30, toCm(e.target.value)); keepIn(); });
+  typedSize('wH', ['wW','wH'], () => S.wall.h, v => { S.wall.h = v; keepIn(); });
   $('wColor').oninput = e => { $('wall').style.backgroundColor = e.target.value; };
   $('wColor').onchange = e => change(() => { S.wall.color = e.target.value; });
   $('wallSw').onchange = e => change(() => { S.wall.color = e.target.value; });
@@ -1136,8 +1141,8 @@ function bind(){
   $('wPhotoOff').onclick = () => change(() => { S.wall.photo = null; });
   $('fOn').onchange = e => change(() => { S.furn.on = e.target.checked; });
   $('fKind').onchange = e => change(() => { S.furn.kind = e.target.value; });
-  $('fW').onchange = e => okSize(['fW','fH']) && change(() => { S.furn.w = clamp(toCm(e.target.value), 10, S.wall.w); });
-  $('fH').onchange = e => okSize(['fW','fH']) && change(() => { S.furn.h = clamp(toCm(e.target.value), 5, S.wall.h - 20); });
+  typedSize('fW', ['fW','fH'], () => S.furn.w, v => { S.furn.w = clamp(v, 10, S.wall.w); });
+  typedSize('fH', ['fW','fH'], () => S.furn.h, v => { S.furn.h = clamp(v, 5, S.wall.h - 20); });
 
   $('nSize').onchange = e => { const v = e.target.value; if (v !== 'custom'){ const [a, b] = v.split('x'); $('nW').value = a; $('nH').value = b; } };
   const toCustom = () => { $('nSize').value = 'custom'; };
@@ -1169,7 +1174,8 @@ function bind(){
     if (edit){
       const id = edit;
       change(() => { const f = byId(id); if (!f) return; Object.assign(f, {w, h, color, mat, name, art:nArtUrl}); f.sample = f.sug = false; if (f.placed){ f.x = clamp(f.x, 0, S.wall.w - f.w); f.y = clamp(f.y, 0, S.wall.h - f.h); } });
-      toast(withWarning('Frame updated')); resetForm(); backTo(id); return;
+      if (own) toast(withWarning('Frame updated'));
+      resetForm(); backTo(id); return;
     }
     const q = clamp(parseInt($('nQty').value) || 1, 1, 30);
     const put = $('nPlace').checked;
@@ -1227,6 +1233,7 @@ function bind(){
   wall.addEventListener('focusin', e => { const el = e.target.closest('.fr'); if (el && !restoring && sel !== el.dataset.id) pick(el); });
   wall.addEventListener('keydown', e => { const el = e.target.closest('.fr'); if (el && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); pick(el); } });
   wall.addEventListener('pointerdown', e => {
+    if (dragging) return;
     let el = e.target.closest('.fr');
     // finish a typed position first, so it goes to the frame it was typed for. That can redraw the wall, so find the frame again.
     const a = document.activeElement;
@@ -1234,7 +1241,7 @@ function bind(){
     if (!el){ if (sel){ sel = null; renderStage(); renderSel(); } return; }
     const f = byId(el.dataset.id); if (!f) return;
     if (sel !== f.id) pick(el);
-    if (f.locked) return;
+    if (f.locked || e.button !== 0 || !e.isPrimary) return;
     e.preventDefault(); dragging = true;
     el.setPointerCapture(e.pointerId);
     const sx = e.clientX, sy = e.clientY, ox = f.x, oy = f.y, before = JSON.stringify(S);
@@ -1250,15 +1257,19 @@ function bind(){
       el.style.left = nx * scale + 'px'; el.style.top = ny * scale + 'px';
       drawGuides(guides); renderSel();
     };
-    const up = () => {
-      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+    const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); document.removeEventListener('lostpointercapture', up);
       dragging = false; el.classList.remove('drag'); drawGuides([]);
       if (moved){ hideToast(); commit(before); } else renderStage();
     };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    // if the wall is redrawn mid-drag the frame is gone, and the browser reports the lost capture on the document
+    document.addEventListener('lostpointercapture', up);
   });
 
   document.addEventListener('keydown', e => {
+    if (dragging) return;
     const t = e.target;
     if (t.closest && t.closest('input,select,textarea')) return;
     const mod = e.metaKey || e.ctrlKey;
@@ -1269,7 +1280,7 @@ function bind(){
     // the rest act on the selected frame, so leave them alone while another control has focus
     if (t !== document.body && !(t.closest && t.closest('#stage,#selbar'))) return;
     const f = sel && byId(sel); if (!f || !f.placed) return;
-    const st = (e.shiftKey ? 5 : 1) * (S.unit === 'in' ? CM_IN / 4 : 0.5);
+    const st = (e.shiftKey ? 5 : 1) * (S.unit === 'in' ? CM_IN / 4 : 1);
     const d = {ArrowLeft:[-st, 0], ArrowRight:[st, 0], ArrowUp:[0, -st], ArrowDown:[0, st]}[e.key];
     if (d && !f.locked){ e.preventDefault(); change(() => { f.x = clamp(f.x + d[0], 0, S.wall.w - f.w); f.y = clamp(f.y + d[1], 0, S.wall.h - f.h); }); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && !f.locked){ e.preventDefault(); change(() => { f.placed = false; sel = null; }); }
@@ -1280,8 +1291,9 @@ function bind(){
   ro.observe($('stage'));
 }
 function keepIn(){
+  S.wall.w = clamp(S.wall.w, 30, 3000); S.wall.h = clamp(S.wall.h, 30, 3000);
   for (const f of S.frames) if (f.placed){ f.x = clamp(f.x, 0, Math.max(0, S.wall.w - f.w)); f.y = clamp(f.y, 0, Math.max(0, S.wall.h - f.h)); }
-  S.furn.w = Math.min(S.furn.w, S.wall.w);
+  S.furn.w = Math.min(S.furn.w, S.wall.w); S.furn.h = Math.min(S.furn.h, Math.max(5, S.wall.h - 20));
 }
 function snapPos(f, nx, ny){
   const t = 8 / scale, g = S.gap;

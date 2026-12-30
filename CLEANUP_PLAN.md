@@ -198,12 +198,12 @@ No injection path was found: every user string reaching `innerHTML` goes through
 Work on one commit at a time. After each, open `index.html` in a browser and check: first load shows the sample wall; drag, nudge, lock, turn, undo/redo; add/edit/delete a frame with an image; all three arrange styles; "Try this" on the Ideas tab; reload restores the layout; layout at 1400 px and 390 px.
 
 **Commit 1: Fix drag and input bugs**
-- [ ] B1: `dragging` guard on `pointerdown` and `keydown`, shared `end()` cleanup, `lostpointercapture`
-- [ ] B2: primary-button check
-- [ ] B5: stale `sel`/`edit` cleanup in `render()`
-- [ ] B7: wall and furniture clamps in `keepIn()`
-- [ ] B8: write normalised values back to inputs
-- [ ] B9: 1 cm nudge step
+- [x] B1: `dragging` guard on `pointerdown` and `keydown`, shared `end()` cleanup, `lostpointercapture`
+- [x] B2: primary-button check
+- [x] B5: stale `sel`/`edit` cleanup in `render()`
+- [x] B7: wall and furniture clamps in `keepIn()`
+- [x] B8: write normalised values back to inputs
+- [x] B9: 1 cm nudge step
 
 **Commit 2: Harden saved-state loading**
 - [ ] B3: full coercion in `fix()`, type guard in `artUrl`, `try/catch` fallback in `start()` with `wfp.v1.bad` backup
