@@ -206,10 +206,10 @@ Work on one commit at a time. After each, open `index.html` in a browser and che
 - [x] B9: 1 cm nudge step
 
 **Commit 2: Harden saved-state loading**
-- [ ] B3: full coercion in `fix()`, type guard in `artUrl`, `try/catch` fallback in `start()` with `wfp.v1.bad` backup
-- [ ] B4: `CSS.escape` on interpolated ids
-- [ ] B6: `storage` listener for other tabs
-- [ ] D3: start writing `s.v = 1` in `fix()`
+- [x] B3: full coercion in `fix()`, type guard in `artUrl`, `try/catch` fallback in `start()` with `wfp.v1.bad` backup
+- [x] B4: `CSS.escape` on interpolated ids
+- [x] B6: `storage` listener for other tabs
+- [x] D3: start writing `s.v = 1` in `fix()`
 
 **Commit 3: Colour fallback**
 - [ ] B10: replace `light-dark()` with plain tokens plus a `prefers-color-scheme: dark` block; confirm both themes look unchanged

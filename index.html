@@ -453,7 +453,7 @@ function gen(n){
   return genCache[n] = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">${s}</svg>`);
 }
 function artUrl(a){
-  if (!a) return null;
+  if (typeof a !== 'string') return null;
   if (a.startsWith('gen:')) return gen(+a.slice(4) || 0);
   if (/^(data:image\/|\/_blob\/|https:\/\/)/.test(a)) return a;
   return null;
@@ -475,15 +475,34 @@ function sample(){
     style:'salon', count:7, gap: us ? 2.5*CM_IN : 6, snap:true
   };
 }
+// Saved data can be damaged or edited by hand, so give every field a usable value.
 function fix(s){
   if (!s || typeof s !== 'object' || !s.wall || !Array.isArray(s.frames)) return null;
+  const n = (v, d, lo, hi) => { v = v == null || v === '' ? NaN : +v; return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
+  const str = v => typeof v === 'string' && v ? v : null;
+  const has = (o, key) => typeof key === 'string' && Object.keys(o).includes(key);
+  s.v = 1; s.t = n(s.t, 0, 0, Infinity);
   s.unit = s.unit === 'cm' ? 'cm' : 'in';
-  s.furn = s.furn || {on:false, kind:'Sofa', w:200, h:85};
+  const w = s.wall, F = s.furn = s.furn && typeof s.furn === 'object' ? s.furn : {on:false};
+  w.w = n(w.w, 300, 30, 3000); w.h = n(w.h, 250, 30, 3000);
+  if (!/^#[0-9a-f]{6}$/i.test(w.color)) w.color = '#e7ded3';
+  w.photo = str(w.photo);
+  if (!(n(w.pw, 0, 0, Infinity) > 0 && n(w.ph, 0, 0, Infinity) > 0)){ delete w.pw; delete w.ph; }
+  F.on = !!F.on; if (!has(FURN_SVG, F.kind)) F.kind = 'Sofa';
+  F.w = n(F.w, 200, 1, w.w); F.h = n(F.h, 85, 1, Math.max(5, w.h - 20));
   s.style = ['salon','grid','row'].includes(s.style) ? s.style : 'salon';
-  s.count = s.count || s.frames.length || 1;
-  s.gap = s.gap == null ? 6 : s.gap;
+  s.frames = s.frames.filter(f => f && typeof f === 'object');
+  s.count = n(s.count, 0, 0, Infinity) || s.frames.length || 1;
+  s.gap = n(s.gap, 6, 0, 3000);
   s.snap = s.snap !== false;
-  s.frames.forEach(f => { f.id = String(f.id || uid()); f.w = +f.w || 20; f.h = +f.h || 25; f.x = +f.x || 0; f.y = +f.y || 0; if (!COLORS[f.color]) f.color = 'black'; });
+  const ids = new Set();
+  s.frames.forEach(f => {
+    f.id = String(f.id || uid()); while (ids.has(f.id)) f.id = uid(); ids.add(f.id);
+    f.name = String(f.name || '').slice(0, 60);
+    f.w = n(f.w, 20, 1, 3000); f.h = n(f.h, 25, 1, 3000); f.x = n(f.x, 0, -3000, 3000); f.y = n(f.y, 0, -3000, 3000);
+    if (!has(COLORS, f.color)) f.color = 'black';
+    f.art = str(f.art); f.mat = !!f.mat; f.placed = !!f.placed; f.locked = !!f.locked;
+  });
   return s;
 }
 
@@ -814,7 +833,7 @@ function renderStage(){
   if (ui.zone){ const z = zone(); Object.assign(zn.style, {display:'block', left: z.x * scale + 'px', top: z.y * scale + 'px', width: z.w * scale + 'px', height: z.h * scale + 'px'}); }
   else zn.style.display = 'none';
   for (const f of S.frames) if (f.placed) wall.appendChild(buildFrame(f, scale));
-  if (keep){ const e = wall.querySelector(`.fr[data-id="${keep}"]`) || wall.querySelector('.fr'); restoring = true; if (e) e.focus({preventScroll:true}); restoring = false; }
+  if (keep){ const e = wall.querySelector(`.fr[data-id="${CSS.escape(keep)}"]`) || wall.querySelector('.fr'); restoring = true; if (e) e.focus({preventScroll:true}); restoring = false; }
   const has = S.frames.length > 0, up = S.frames.some(f => f.placed);
   $('blank').hidden = up;
   if (!up){
@@ -1048,12 +1067,12 @@ function startEdit(f){
   $('qtyRow').hidden = true; fieldErr(['nW','nH'], '');
   $('nSize').value = 'custom'; $('nW').value = num(f.w); $('nH').value = num(f.h);
   $('nName').value = f.name || ''; $('nMat').checked = f.mat;
-  const r = document.querySelector(`#nColor input[value="${f.color}"]`); if (r) r.checked = true;
+  const r = document.querySelector(`#nColor input[value="${CSS.escape(f.color)}"]`); if (r) r.checked = true;
   artBtn();
   renderForm(); goTab('frames'); $('formTitle').focus({preventScroll:true});
 }
 
-function backTo(id){ const b = id ? document.querySelector(`.item[data-id="${id}"] [data-a=edit]`) : $('openForm'); if (b){ b.focus({preventScroll:true}); if (id) b.closest('.item').scrollIntoView({block:'nearest'}); } }
+function backTo(id){ const b = id ? document.querySelector(`.item[data-id="${CSS.escape(id)}"] [data-a=edit]`) : $('openForm'); if (b){ b.focus({preventScroll:true}); if (id) b.closest('.item').scrollIntoView({block:'nearest'}); } }
 async function readImage(file, max){
   const url = URL.createObjectURL(file);
   try {
@@ -1210,7 +1229,7 @@ function bind(){
       if (a === 'del'){ gone = f.name || 'Frame'; S.frames = S.frames.filter(x => x.id !== id); if (sel === id) sel = null; if (edit === id) resetForm(); }
     });
     // the list was redrawn, so put keyboard focus back where it was
-    const rows = document.querySelectorAll('.item'), row = gone ? rows[Math.min(at, rows.length - 1)] : document.querySelector(`.item[data-id="${id}"]`);
+    const rows = document.querySelectorAll('.item'), row = gone ? rows[Math.min(at, rows.length - 1)] : document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
     if (row) row.querySelector(`[data-a=${a}]`).focus({preventScroll:true});
     if (gone) toast(gone + ' deleted', true);
     else if (clash) toast('There’s no clear space on the wall, so this frame overlaps others or furniture.', true);
@@ -1237,7 +1256,7 @@ function bind(){
     let el = e.target.closest('.fr');
     // finish a typed position first, so it goes to the frame it was typed for. That can redraw the wall, so find the frame again.
     const a = document.activeElement;
-    if (a === $('sX') || a === $('sY')){ const id = el && el.dataset.id; a.blur(); if (id) el = wall.querySelector(`.fr[data-id="${id}"]`); }
+    if (a === $('sX') || a === $('sY')){ const id = el && el.dataset.id; a.blur(); if (id) el = wall.querySelector(`.fr[data-id="${CSS.escape(id)}"]`); }
     if (!el){ if (sel){ sel = null; renderStage(); renderSel(); } return; }
     const f = byId(el.dataset.id); if (!f) return;
     if (sel !== f.id) pick(el);
@@ -1327,18 +1346,35 @@ function drawGuides(gs){
 }
 
 /* ---------- boot ---------- */
+// Keep a layout that won't open under another key. It's moved, not copied, because there may not be room for both.
+function setAside(raw){
+  if (!raw) return;
+  try { localStorage.removeItem(KEY); localStorage.setItem(KEY + '.bad', raw); }
+  catch(e){ try { localStorage.setItem(KEY, raw); } catch(_){} }
+}
+// Another tab saved a newer layout: show it here, so the next change in this tab doesn't overwrite it.
+function otherTab(e){
+  if (e.key !== KEY || !e.newValue || dragging) return;
+  let st = null; try { st = fix(JSON.parse(e.newValue)); } catch(_){}
+  if (!st || st.t <= (S.t || 0)) return;
+  S = st; hist = []; fut = []; render();
+  toast('Updated from another tab');
+}
 function start(hotData){
   try { const u = JSON.parse(localStorage.getItem(UIKEY)); if (u && u.tab) ui = {...ui, ...u}; } catch(e){}
-  let s = null;
+  let s = null, raw = null;
   if (hotData && hotData.S) s = fix(hotData.S);
-  if (!s){ try { s = fix(JSON.parse(localStorage.getItem(KEY))); } catch(e){} }
-  if (!s){ s = sample(); S = s; arrange(0); }
-  S = s;
+  if (!s){ try { raw = localStorage.getItem(KEY); s = fix(JSON.parse(raw)); } catch(e){} }
+  let lost = !!raw && !s;
+  const fresh = () => { S = sample(); arrange(0); };
+  if (s) S = s; else fresh();
   if (S.frames.length === 0) S.count = 1;
   swatches();
   bind();
   resetForm();
-  render();
+  try { render(); } catch(e){ lost = true; fresh(); render(); }
+  if (lost){ setAside(raw); toast('Your saved layout couldn’t be opened, so this is a fresh start.'); }
+  addEventListener('storage', otherTab);
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({S}));
   cloudInit();
