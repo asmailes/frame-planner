@@ -234,7 +234,7 @@ Work on one commit at a time. After each, open `index.html` in a browser and che
 - [x] Re-measure: a nudge with a wall photo and 15 art frames should take under 10 ms, and saved `wfp.v1` should be a few KB
 
 **Commit 8: Hosting and docs**
-- [ ] S1: security headers in `vercel.json`; verify the handoff iframe on a preview deployment
-- [ ] S4: load `/updates.js` and analytics only on `axlepm.com`
-- [ ] D4: rewrite the README "Run it" section
-- [ ] D5: dated removal note on the handoff script
+- [x] S1: security headers in `vercel.json`; verify the handoff iframe on a preview deployment
+- [x] S4: load `/updates.js` and analytics only on `axlepm.com`
+- [x] D4: rewrite the README "Run it" section
+- [x] D5: dated removal note on the handoff script
