@@ -212,7 +212,7 @@ Work on one commit at a time. After each, open `index.html` in a browser and che
 - [x] D3: start writing `s.v = 1` in `fix()`
 
 **Commit 3: Colour fallback**
-- [ ] B10: replace `light-dark()` with plain tokens plus a `prefers-color-scheme: dark` block; confirm both themes look unchanged
+- [x] B10: replace `light-dark()` with plain tokens plus a `prefers-color-scheme: dark` block; confirm both themes look unchanged
 
 **Commit 4: Remove dead code**
 - [ ] D2: dead and duplicated CSS, with before/after screenshots

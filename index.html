@@ -9,7 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f2ea,#101a2e);--ink:light-dark(#1b2a4a,#f6f2ea);--mute:light-dark(#5a6478,#a7b0c2);--line:light-dark(#e2dccf,#24324f);--panel:light-dark(#fffdf8,#16223b);--room:light-dark(#ebedf1,#0b1324);--floor:light-dark(#9c7754,#4a3a2b);--acc:light-dark(#1b2a4a,#f2b04a);--accink:light-dark(#f6f2ea,#1b2a4a);--warn:light-dark(#c2410c,#fb923c);--good:light-dark(#15803d,#4ade80);--field:light-dark(#7d8494,#7785a3);--sel:#1b2a4a}
+:root{color-scheme:light dark;--bg:#f6f2ea;--ink:#1b2a4a;--mute:#5a6478;--line:#e2dccf;--panel:#fffdf8;--room:#ebedf1;--floor:#9c7754;--acc:#1b2a4a;--accink:#f6f2ea;--warn:#c2410c;--good:#15803d;--field:#7d8494;--sel:#1b2a4a}
+@media(prefers-color-scheme:dark){:root{--bg:#101a2e;--ink:#f6f2ea;--mute:#a7b0c2;--line:#24324f;--panel:#16223b;--room:#0b1324;--floor:#4a3a2b;--acc:#f2b04a;--accink:#1b2a4a;--warn:#fb923c;--good:#4ade80;--field:#7785a3}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -168,7 +169,8 @@ td{font-variant-numeric:tabular-nums}
 }
 
 /* AxlePM tokens applied (see the AxlePM token sheet) */
-:root{--ax-strip:var(--panel);--ax-ink:var(--ink);--ax-mute:var(--mute);--ax-line:var(--line);--ax-hot:light-dark(#96590A,#F2B04A)}
+:root{--ax-strip:var(--panel);--ax-ink:var(--ink);--ax-mute:var(--mute);--ax-line:var(--line);--ax-hot:#96590A}
+@media(prefers-color-scheme:dark){:root{--ax-hot:#F2B04A}}
 h1,h2,.pk h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.01em}
 h1{font-size:1.75rem;font-weight:700;letter-spacing:-.02em}
 h2{font-size:1.0625rem;font-weight:700}
@@ -217,7 +219,7 @@ button.ghost{background:transparent}
 /* One bar: brand | rail | status (same as the other AxlePM tools) */
 header.axh{align-items:center;gap:6px 18px;min-height:52px;padding:6px 20px;flex-wrap:nowrap}
 .axb{display:flex;align-items:center;gap:8px;flex:none;text-decoration:none;color:var(--ink);font:700 17px/1 "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.02em}
-.axb b{font-weight:700}.axb span{color:light-dark(#96590A,#F2B04A)}
+.axb b{font-weight:700}.axb span{color:var(--ax-hot)}
 .axb:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
 .axr{margin-left:auto;flex:none;display:flex;align-items:baseline;gap:12px}
 .axside{font:600 13px/1.2 Inter,system-ui,sans-serif;color:var(--ax-ink)}
