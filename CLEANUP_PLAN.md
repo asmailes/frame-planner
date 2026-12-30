@@ -224,10 +224,10 @@ Work on one commit at a time. After each, open `index.html` in a browser and che
 - [x] A5: `clampIn`, `putUp`, `takeDown`, `placedSorted`, `TABS`, `ICON.lock`, `UNIT` table, delegated handlers
 
 **Commit 6: State and render refactor**
-- [ ] A3: `normalize()` replaces the clamp inside `renderArrange`
-- [ ] A4: move `snap` into `ui`
-- [ ] A2: render only the active tab
-- [ ] S3: debounced save with `pagehide`/`visibilitychange` flush
+- [x] A3: `normalize()` replaces the clamp inside `renderArrange`
+- [x] A4: move `snap` into `ui`
+- [x] A2: render only the active tab
+- [x] S3: debounced save with `pagehide`/`visibilitychange` flush
 
 **Commit 7: Move images out of state**
 - [ ] A1: `IMG` map + IndexedDB store, `img:` references, one-time migration of existing `data:` URLs, orphan cleanup, fallback when IndexedDB is unavailable

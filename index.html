@@ -411,7 +411,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 let dragging = false, restoring = false;
 let S = null, hist = [], fut = [], sel = null, scale = 1;
-let ui = {tab:'frames', zone:false};
+let ui = {tab:'frames', zone:false, snap:true};
 let edit = null, nArtUrl = null;
 
 const k = (unit = S.unit) => UNIT[unit].cm;
@@ -454,7 +454,7 @@ function sample(){
     wall:{w: us ? 120*CM_IN : 300, h: us ? 96*CM_IN : 250, color:'#e7ded3', photo:null},
     furn:{on:true, kind:'Sofa', w: us ? 84*CM_IN : 213, h: us ? 34*CM_IN : 86},
     frames: spec.map((s, i) => ({id:uid(), name:names[i], w:s[0]*m, h:s[1]*m, color:cols[i], mat:!!mats[i], art: art[i] == null ? null : 'gen:' + art[i], placed:false, x:0, y:0, locked:false, sample:true})),
-    style:'salon', count:7, gap: us ? 2.5*CM_IN : 6, snap:true
+    style:'salon', count:7, gap: us ? 2.5*CM_IN : 6
   };
 }
 // Saved data can be damaged or edited by hand, so give every field a usable value.
@@ -476,7 +476,7 @@ function fix(s){
   s.frames = s.frames.filter(f => f && typeof f === 'object');
   s.count = n(s.count, 0, 0, Infinity) || s.frames.length || 1;
   s.gap = n(s.gap, 6, 0, 3000);
-  s.snap = s.snap !== false;
+  delete s.snap; // now in ui
   const ids = new Set();
   s.frames.forEach(f => {
     f.id = String(f.id || uid()); while (ids.has(f.id)) f.id = uid(); ids.add(f.id);
@@ -514,19 +514,23 @@ function saveLocal(){
   if (saveWarning){ note(saveWarning === NONE_SAVED ? 'Not saved' : 'Some images aren’t saved'); if (saveWarning !== was) toast(saveWarning); }
   else if (was) note('Saved on this device');
 }
-const withWarning = t => saveWarning ? t + '. ' + saveWarning : t;
+const withWarning = t => { saveNow(); return saveWarning ? t + '. ' + saveWarning : t; };
 function saveUi(){ try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch(e){} }
+// Save shortly after the last change, so holding an arrow key doesn't write on every step
+let saveT = 0;
 function persist(){
   S.t = Date.now();
-  saveLocal();
+  clearTimeout(saveT); saveT = setTimeout(saveNow, 250);
 }
+function saveNow(){ if (!saveT) return; clearTimeout(saveT); saveT = 0; saveLocal(); }
 function note(t){ $('saveNote').textContent = t; }
 
 /* ---------- history ---------- */
+function normalize(){ S.count = clamp(S.count, 1, Math.max(1, S.frames.length)); }
 function change(fn){
   hideToast();
   const before = JSON.stringify(S);
-  fn();
+  fn(); normalize();
   if (JSON.stringify(S) === before) { render(); return; }
   commit(before);
 }
@@ -534,8 +538,8 @@ function commit(before){
   hist.push(before); if (hist.length > 80) hist.shift(); fut = [];
   persist(); render();
 }
-function undo(){ if (!hist.length) return; hideToast(); fut.push(JSON.stringify(S)); S = JSON.parse(hist.pop()); persist(); render(); }
-function redo(){ if (!fut.length) return; hideToast(); hist.push(JSON.stringify(S)); S = JSON.parse(fut.pop()); persist(); render(); }
+function undo(){ if (!hist.length) return; hideToast(); fut.push(JSON.stringify(S)); S = JSON.parse(hist.pop()); normalize(); persist(); render(); }
+function redo(){ if (!fut.length) return; hideToast(); hist.push(JSON.stringify(S)); S = JSON.parse(fut.pop()); normalize(); persist(); render(); }
 
 let toastT = 0;
 function hideToast(){ const e = $('toast'); clearTimeout(toastT); e.classList.remove('on'); const b = e.querySelector('button'); if (b) b.remove(); }
@@ -796,7 +800,7 @@ function renderStage(){
   }
   $('tShuffle').disabled = $('aShuffle').disabled = $('aGo').disabled = !has;
   $('undo').disabled = !hist.length; $('redo').disabled = !fut.length;
-  $('tSnap').setAttribute('aria-pressed', S.snap); $('tZone').setAttribute('aria-pressed', ui.zone);
+  $('tSnap').setAttribute('aria-pressed', ui.snap); $('tZone').setAttribute('aria-pressed', ui.zone);
 }
 function renderSel(){
   const f = sel && byId(sel);
@@ -861,7 +865,7 @@ function countLabel(n){
 function renderArrange(){
   document.querySelectorAll('#styleSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === S.style));
   const n = Math.max(1, S.frames.length);
-  const c = $('aCount'); c.max = n; S.count = clamp(S.count, 1, n); c.value = S.count;
+  const c = $('aCount'); c.max = n; c.value = S.count;
   countLabel(S.count);
   if (document.activeElement !== $('aGap')) $('aGap').value = num(S.gap);
   const pl = placedSorted();
@@ -958,11 +962,19 @@ function renderUnits(){ document.querySelectorAll('.un').forEach(e => e.textCont
 function renderTabs(){
   document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.t === ui.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   TABS.forEach(t => $('p-' + t).hidden = t !== ui.tab);
+  renderPane(ui.tab);
+}
+// Only the open tab is redrawn. The others are redrawn when they're opened.
+function renderPane(t){
+  if (t === 'wall') renderWallForm();
+  else if (t === 'frames'){ renderInv(); renderSizeSelect(false); }
+  else if (t === 'arrange') renderArrange();
+  else renderIdeas();
 }
 function render(){
   if (sel && !byId(sel)) sel = null;
   if (edit && !byId(edit)) resetForm();
-  renderUnits(); renderStage(); renderSel(); renderTabs(); renderWallForm(); renderInv(); renderArrange(); renderIdeas(); renderSizeSelect(false);
+  renderUnits(); renderStage(); renderSel(); renderTabs();
 }
 
 /* ---------- add / edit form ---------- */
@@ -1033,7 +1045,7 @@ async function storeImage(file){
 /* ---------- events ---------- */
 function bind(){
   $('undo').onclick = undo; $('redo').onclick = redo;
-  $('tSnap').onclick = () => change(() => { S.snap = !S.snap; });
+  $('tSnap').onclick = () => { ui.snap = !ui.snap; saveUi(); renderStage(); };
   $('tZone').onclick = () => { ui.zone = !ui.zone; saveUi(); renderStage(); };
   const shuffle = () => change(() => arrange(Math.floor(Math.random() * 1e9) + 1));
   $('tShuffle').onclick = shuffle; $('aShuffle').onclick = shuffle;
@@ -1083,6 +1095,7 @@ function bind(){
     try {
       const im = await storeImage(file);
       change(() => { S.wall.photo = im.url; S.wall.pw = im.w; S.wall.ph = im.h; S.wall.h = S.wall.w * im.h / im.w; keepIn(); });
+      saveNow();
       toast(saveWarning ? withWarning('Photo set') : 'Photo set. Now enter the real width of the wall.');
       ui.tab = 'wall'; renderTabs(); $('wW').focus();
     } catch(err){ toast('That image couldn’t be opened. Try a JPEG or PNG.'); }
@@ -1216,7 +1229,7 @@ function bind(){
       if (!moved){ moved = true; el.classList.add('drag'); }
       let nx = clamp(ox + dx, 0, S.wall.w - f.w), ny = clamp(oy + dy, 0, S.wall.h - f.h);
       let guides = [];
-      if (S.snap && !ev.altKey) [nx, ny, guides] = snapPos(f, nx, ny);
+      if (ui.snap && !ev.altKey) [nx, ny, guides] = snapPos(f, nx, ny);
       f.x = nx; f.y = ny;
       el.style.left = nx * scale + 'px'; el.style.top = ny * scale + 'px';
       drawGuides(guides); renderSel();
@@ -1302,23 +1315,33 @@ function otherTab(e){
   if (e.key !== KEY || !e.newValue || dragging) return;
   let st = null; try { st = fix(JSON.parse(e.newValue)); } catch(_){}
   if (!st || st.t <= (S.t || 0)) return;
-  S = st; hist = []; fut = []; render();
+  clearTimeout(saveT); saveT = 0;
+  S = st; hist = []; fut = []; normalize(); render();
   toast('Updated from another tab');
 }
 function start(){
-  try { const u = JSON.parse(localStorage.getItem(UIKEY)); if (u && u.tab) ui = {...ui, ...u}; } catch(e){}
-  let s = null, raw = null;
-  try { raw = localStorage.getItem(KEY); s = fix(JSON.parse(raw)); } catch(e){}
+  let s = null, raw = null, u = null;
+  try { u = JSON.parse(localStorage.getItem(UIKEY)); if (u && u.tab) ui = {...ui, ...u}; } catch(e){}
+  if (!TABS.includes(ui.tab)) ui.tab = 'frames';
+  try {
+    raw = localStorage.getItem(KEY); const d = JSON.parse(raw);
+    // Snap used to be saved with the layout, so carry an "off" over once
+    if (d && d.snap === false && !(u && 'snap' in u)){ ui.snap = false; saveUi(); }
+    s = fix(d);
+  } catch(e){}
   let lost = !!raw && !s;
-  const fresh = () => { S = sample(); arrange(0); };
+  const fresh = () => { S = sample(); arrange(0); normalize(); };
   if (s) S = s; else fresh();
-  if (S.frames.length === 0) S.count = 1;
+  normalize();
   swatches();
   bind();
   resetForm();
-  try { render(); } catch(e){ lost = true; fresh(); render(); }
+  // draw every tab once, so a layout that can't be drawn is caught now and not when a tab is opened
+  try { render(); TABS.forEach(renderPane); } catch(e){ lost = true; fresh(); render(); }
   if (lost){ setAside(raw); toast('Your saved layout couldn’t be opened, so this is a fresh start.'); }
   addEventListener('storage', otherTab);
+  addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 }
 start();
 }
