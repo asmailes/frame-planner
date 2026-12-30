@@ -10,10 +10,12 @@ A single-page web app for planning picture frames on a wall. Works on desktop an
 
 ## Run it
 
-There's no build step. Open `index.html` in a browser, or host it with GitHub Pages:
+There's no build step. Open `index.html` in a browser.
 
-1. Push this folder to a repository.
-2. In the repository, go to **Settings → Pages** and set the source to the `main` branch, root folder.
-3. Open the URL GitHub gives you.
+The live version is hosted on Vercel and served at [axlepm.com/plumb](https://axlepm.com/plumb). The `axlepm.com` project forwards `/plumb` to this one, so a separate script or stylesheet with a relative link would be looked up in the wrong project. Keep the whole app in `index.html`.
 
-Your layouts are saved in the browser's local storage on each device.
+Layouts are saved in the browser's local storage on each device, and uploaded images in IndexedDB. Neither is sent to a server.
+
+## The old address
+
+The tool used to live at `frameplanner.axlepm.com`. The redirects in `vercel.json` send visitors to the new address, and `move.html` hands over work saved in their browser at the old one. It can be removed after 30 June 2027: the `TODO` in `index.html` lists what to delete.
