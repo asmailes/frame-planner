@@ -221,7 +221,7 @@ Work on one commit at a time. After each, open `index.html` in a browser and che
 - [x] S2: narrow `artUrl()` to `gen:` and `data:image/`
 
 **Commit 5: Deduplicate helpers** (no behaviour change)
-- [ ] A5: `clampIn`, `putUp`, `takeDown`, `placedSorted`, `TABS`, `ICON.lock`, `UNIT` table, delegated handlers
+- [x] A5: `clampIn`, `putUp`, `takeDown`, `placedSorted`, `TABS`, `ICON.lock`, `UNIT` table, delegated handlers
 
 **Commit 6: State and render refactor**
 - [ ] A3: `normalize()` replaces the clamp inside `renderArrange`

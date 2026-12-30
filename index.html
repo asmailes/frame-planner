@@ -39,6 +39,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 400px}
 .art{width:100%;height:100%;background:center/cover no-repeat #f2efea;box-shadow:inset 0 1px 3px rgba(0,0,0,.18)}
 .art.empty{display:grid;place-items:center;color:#625c54;text-align:center;line-height:1.1;background:repeating-linear-gradient(45deg,#f3f0eb 0 6px,#ece8e2 6px 12px);overflow:hidden}
 .lk{position:absolute;top:-11px;right:-11px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--accink);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.lk svg{width:12px;height:12px;stroke-width:2.6}
 #selbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px max(12px,1.5vw);background:var(--bg);border-top:1px solid var(--line);min-height:65px}
 #selbar .hint{margin:0}
 #selbar.none>:not(.hint),#selbar:not(.none)>.hint{display:none}
@@ -396,6 +397,12 @@ const COLORS = {black:'#1d1d1f', white:'#f6f5f2', oak:'#c19a6b', walnut:'#5a3b26
 const WALLS = {'#e7ded3':'Linen','#f4f2ee':'Off-white','#c9cfc4':'Pale sage','#d7c4b2':'Clay','#3f4a52':'Slate','#8a9a8c':'Sage'};
 const SIZES = {in:[[5,7],[8,10],[11,14],[12,16],[16,20],[18,24],[24,36]], cm:[[13,18],[21,30],[30,40],[40,50],[50,70],[70,100]]};
 const PAL = [['#0f4c5c','#e36414','#fb8b24','#f3efe6'],['#264653','#2a9d8f','#e9c46a','#f6efe2'],['#1d3557','#e63946','#f1faee','#a8dadc'],['#40693f','#e07a5f','#f2cc8f','#f4f1de'],['#22223b','#c9ada7','#f2e9e4','#9a8c98'],['#283618','#dda15e','#fefae0','#bc6c25'],['#003049','#d62828','#f77f00','#fcbf49']];
+// lengths in cm: suggested gap above furniture, eye level, arrow-key step and smallest frame. Then the default frame size and the figures on the Ideas tab.
+const UNIT = {
+  in:{cm:CM_IN, lift:8 * CM_IN, eye:57 * CM_IN, step:CM_IN / 4, min:CM_IN, size:'11x14', gapText:'2 to 3 in', liftText:'8 to 10 in', eyeText:'57 in'},
+  cm:{cm:1, lift:20, eye:145, step:1, min:2, size:'30x40', gapText:'5 to 8 cm', liftText:'20 to 25 cm', eyeText:'145 cm'}
+};
+const TABS = ['wall','frames','arrange','ideas'];
 const KEY = 'wfp.v1', UIKEY = 'wfp.ui';
 const $ = i => document.getElementById(i);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -407,13 +414,13 @@ let S = null, hist = [], fut = [], sel = null, scale = 1;
 let ui = {tab:'frames', zone:false};
 let edit = null, nArtUrl = null;
 
-const k = (unit = S.unit) => unit === 'in' ? CM_IN : 1;
+const k = (unit = S.unit) => UNIT[unit].cm;
 const num = (cm, unit = S.unit) => { const v = cm / k(unit); return unit === 'in' ? String(Math.round(v * 4) / 4) : String(Math.round(v)); };
 const fmt = cm => num(cm) + ' ' + S.unit;
 const sz = (w, h) => num(w) + ' × ' + num(h) + ' ' + S.unit;
 const toCm = (v, unit) => (parseFloat(v) || 0) * k(unit);
-const LIFT = () => S.unit === 'in' ? 8 * CM_IN : 20;
-const EYE = () => S.unit === 'in' ? 57 * CM_IN : 145;
+const LIFT = () => UNIT[S.unit].lift;
+const EYE = () => UNIT[S.unit].eye;
 const MINLIFT = 6;
 
 function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -549,6 +556,15 @@ function fieldErr(ids, msg){
 
 /* ---------- geometry ---------- */
 const byId = id => S.frames.find(f => f.id === id);
+const placedSorted = () => S.frames.filter(f => f.placed).sort((a, b) => a.x - b.x || a.y - b.y);
+function clampIn(f){ f.x = clamp(f.x, 0, S.wall.w - f.w); f.y = clamp(f.y, 0, S.wall.h - f.h); }
+function takeDown(f){ f.placed = false; f.locked = false; }
+// Hang a frame in the nearest clear space. Returns true if there is none, and then only hangs it if overlap is allowed.
+function putUp(f, overlap){
+  const r = freeSpot(f);
+  if (!r.clash || overlap){ f.x = r.x; f.y = r.y; f.placed = true; }
+  return !!r.clash;
+}
 function furnRect(){ const F = S.furn; if (!F.on) return null; return {x:(S.wall.w - F.w) / 2, y:S.wall.h - F.h, w:F.w, h:F.h}; }
 const hit = (a, b, g) => a.x < b.x + b.w + g - .01 && b.x < a.x + a.w + g - .01 && a.y < b.y + b.h + g - .01 && b.y < a.y + a.h + g - .01;
 function ok(r, others, g){
@@ -736,7 +752,7 @@ function buildFrame(f, sc){
   else { a.classList.add('empty'); const iw = f.w * sc - 2 * (b + m); if (iw >= 52){ a.style.fontSize = clamp(iw * 0.16, 10, 15) + 'px'; a.textContent = sz(f.w, f.h); } }
   el.appendChild(a);
   el.title = (f.name || 'Frame') + ', ' + sz(f.w, f.h);
-  if (f.locked){ const l = document.createElement('div'); l.className = 'lk'; l.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'; el.appendChild(l); }
+  if (f.locked){ const l = document.createElement('div'); l.className = 'lk'; l.innerHTML = ICON.lock; el.appendChild(l); }
   return el;
 }
 const FURN_SVG = {
@@ -777,7 +793,6 @@ function renderStage(){
     $('blankT').textContent = has ? 'Nothing on the wall yet' : 'Start your wall';
     $('blankP').textContent = has ? 'Arrange the frames in your inventory, or start from a layout.' : 'Add the frames you own, or start from a layout.';
     $('blankA').textContent = has ? 'Arrange my frames' : 'Add frames';
-    $('blankA').onclick = has ? () => change(() => arrange(0)) : showForm;
   }
   $('tShuffle').disabled = $('aShuffle').disabled = $('aGo').disabled = !has;
   $('undo').disabled = !hist.length; $('redo').disabled = !fut.length;
@@ -849,7 +864,7 @@ function renderArrange(){
   const c = $('aCount'); c.max = n; S.count = clamp(S.count, 1, n); c.value = S.count;
   countLabel(S.count);
   if (document.activeElement !== $('aGap')) $('aGap').value = num(S.gap);
-  const pl = S.frames.filter(f => f.placed).sort((a, b) => a.x - b.x || a.y - b.y);
+  const pl = placedSorted();
   $('hang').innerHTML = pl.length ? `<table><thead><tr><th>Frame</th><th>Size</th><th>Left edge</th><th>Top, from floor</th></tr></thead><tbody>${pl.map(f => `<tr><td>${esc(f.name || 'Frame')}</td><td>${esc(sz(f.w, f.h))}</td><td>${esc(fmt(f.x))}</td><td>${esc(fmt(S.wall.h - f.y))}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">Nothing on the wall yet.</p>';
   $('copyHang').disabled = !pl.length;
   $('aClear').disabled = !pl.some(f => !f.locked); $('aUnlock').disabled = !S.frames.some(f => f.locked);
@@ -894,12 +909,12 @@ function preview(p){
 }
 function renderIdeas(){
   const z = zone(), F = S.furn, g = S.gap;
-  const g1 = S.unit === 'in' ? '2 to 3 in' : '5 to 8 cm';
+  const unit = UNIT[S.unit];
   $('figs').innerHTML = [
     [fmt(z.w), 'wide overall' + (F.on ? `, about two thirds of the ${esc(F.kind.toLowerCase())}` : ', about 60% of the wall')],
     [fmt(z.h), 'tall, at most'],
-    F.on ? [S.unit === 'in' ? '8 to 10 in' : '20 to 25 cm', `gap above the ${esc(F.kind.toLowerCase())}`] : [S.unit === 'in' ? '57 in' : '145 cm', 'from the floor to the centre of the group'],
-    [g1, 'between frames']
+    F.on ? [unit.liftText, `gap above the ${esc(F.kind.toLowerCase())}`] : [unit.eyeText, 'from the floor to the centre of the group'],
+    [unit.gapText, 'between frames']
   ].map(([a, b]) => `<div class="fig"><b>${esc(a)}</b><span>${b}</span></div>`).join('');
   const pl = S.frames.filter(f => f.placed);
   const b = bbox(pl);
@@ -922,22 +937,8 @@ function renderIdeas(){
   const cap = z.w * z.h * 0.62;
   for (const f of un){ const a = (f.w + g) * (f.h + g); if (area + a > cap && n > 0) break; area += a; n++; }
   const lockedN = S.frames.filter(f => f.locked && f.placed).length;
-  $('fitCard').innerHTML = S.frames.length ? `<p style="margin-bottom:10px"><b>About ${n + lockedN} of your ${S.frames.length} frames</b> fit comfortably in this space.</p><button class="pri" id="useFit">Arrange ${n + lockedN} of my frames</button>` : '<p style="margin:0">Add frames to your inventory to see how many fit here.</p>';
-  if ($('useFit')) $('useFit').onclick = () => change(() => { S.count = n + lockedN; S.style = 'salon'; arrange(0); });
-  const pk = packages();
-  $('pkgs').innerHTML = pk.map((p, i) => `<div class="card pk"><div style="color:var(--ink)">${preview(p)}</div><div><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p><button data-pk="${i}">Try this</button></div></div>`).join('');
-  $('pkgs').querySelectorAll('[data-pk]').forEach(btn => btn.onclick = () => {
-    const p = pk[+btn.dataset.pk]; let warn = '';
-    change(() => {
-      S.frames = S.frames.filter(f => !(f.sug && !f.locked));
-      const add = p.sizes.map(s => ({id:uid(), name:'Suggested ' + sz(s[0], s[1]), w:s[0], h:s[1], color:'black', mat:true, art:null, placed:false, x:0, y:0, locked:false, sug:true}));
-      S.frames.push(...add);
-      S.style = p.style;
-      warn = arrange(0, add, p.style);
-      S.count = S.frames.filter(f => f.placed).length;
-    });
-    toast(`${p.name} added. ${warn || 'The new frames are in your inventory.'}`, true);
-  });
+  $('fitCard').innerHTML = S.frames.length ? `<p style="margin-bottom:10px"><b>About ${n + lockedN} of your ${S.frames.length} frames</b> fit comfortably in this space.</p><button class="pri" id="useFit" data-n="${n + lockedN}">Arrange ${n + lockedN} of my frames</button>` : '<p style="margin:0">Add frames to your inventory to see how many fit here.</p>';
+  $('pkgs').innerHTML = packages().map((p, i) => `<div class="card pk"><div style="color:var(--ink)">${preview(p)}</div><div><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p><button data-pk="${i}">Try this</button></div></div>`).join('');
 }
 function renderWallForm(){
   document.querySelectorAll('#unitSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === S.unit));
@@ -956,7 +957,7 @@ function renderWallForm(){
 function renderUnits(){ document.querySelectorAll('.un').forEach(e => e.textContent = S.unit); }
 function renderTabs(){
   document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.t === ui.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
-  ['wall','frames','arrange','ideas'].forEach(t => $('p-' + t).hidden = t !== ui.tab);
+  TABS.forEach(t => $('p-' + t).hidden = t !== ui.tab);
 }
 function render(){
   if (sel && !byId(sel)) sel = null;
@@ -980,7 +981,7 @@ function renderSizeSelect(force){
   const dims = f && [formSize('nW', f, was), formSize('nH', f, was)];
   sel_.innerHTML = SIZES[u].map(([a, b]) => `<option value="${a}x${b}">${a} × ${b} ${u}</option>`).join('') + '<option value="custom">Custom size</option>';
   if (dims){ sel_.value = 'custom'; $('nW').value = num(dims[0]); $('nH').value = num(dims[1]); return; }
-  const d = u === 'in' ? '11x14' : '30x40';
+  const d = UNIT[u].size;
   sel_.value = d; const [a, b] = d.split('x'); $('nW').value = a; $('nH').value = b;
 }
 function swatches(){
@@ -1048,16 +1049,16 @@ function bind(){
     e.target.value = num(S.gap);
   };
   $('copyHang').onclick = async () => {
-    const pl = S.frames.filter(f => f.placed).sort((a, b) => a.x - b.x || a.y - b.y);
+    const pl = placedSorted();
     const txt = `Wall ${sz(S.wall.w, S.wall.h)}\n` + pl.map(f => `${f.name || 'Frame'} (${sz(f.w, f.h)}): left edge ${fmt(f.x)} from the left wall, top ${fmt(S.wall.h - f.y)} from the floor`).join('\n');
     try { await navigator.clipboard.writeText(txt); toast('Hanging list copied'); } catch(e){ toast('Couldn’t copy here. Select the table to copy it.'); }
   };
 
   document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; goTab(b.dataset.t); };
   document.querySelector('.tabs').onkeydown = e => {
-    const t = ['wall','frames','arrange','ideas']; let i = t.indexOf(ui.tab);
+    let i = TABS.indexOf(ui.tab);
     if (e.key === 'ArrowRight') i = (i + 1) % 4; else if (e.key === 'ArrowLeft') i = (i + 3) % 4; else return;
-    goTab(t[i]); $('tab-' + t[i]).focus({preventScroll:true});
+    goTab(TABS[i]); $('tab-' + TABS[i]).focus({preventScroll:true});
   };
 
   $('unitSeg').onclick = e => { const b = e.target.closest('button'); if (b) change(() => { S.unit = b.dataset.u; }); };
@@ -1109,19 +1110,34 @@ function bind(){
   $('nArtOff').onclick = () => { nArtUrl = null; artBtn(); };
   $('nCancel').onclick = () => { const id = edit; if (!id) formOpen = false; resetForm(); backTo(id); };
   $('openForm').onclick = showForm;
+  $('blankA').onclick = () => S.frames.length ? change(() => arrange(0)) : showForm();
   $('blankB').onclick = () => goTab('ideas');
+  $('fitCard').onclick = e => { const b = e.target.closest('#useFit'); if (b) change(() => { S.count = +b.dataset.n; S.style = 'salon'; arrange(0); }); };
+  $('pkgs').onclick = e => {
+    const b = e.target.closest('[data-pk]'); if (!b) return;
+    const p = packages()[+b.dataset.pk]; let warn = '';
+    change(() => {
+      S.frames = S.frames.filter(f => !(f.sug && !f.locked));
+      const add = p.sizes.map(s => ({id:uid(), name:'Suggested ' + sz(s[0], s[1]), w:s[0], h:s[1], color:'black', mat:true, art:null, placed:false, x:0, y:0, locked:false, sug:true}));
+      S.frames.push(...add);
+      S.style = p.style;
+      warn = arrange(0, add, p.style);
+      S.count = S.frames.filter(f => f.placed).length;
+    });
+    toast(`${p.name} added. ${warn || 'The new frames are in your inventory.'}`, true);
+  };
   $('sDone').onclick = () => { sel = null; render(); };
   $('nAdd').onclick = () => {
     const own = edit && byId(edit), w = formSize('nW', own), h = formSize('nH', own);
     if (!(w > 0 && h > 0)){ fieldErr(['nW','nH'], 'Enter a width and height above 0.'); return; }
-    if (w < 2 || h < 2){ toast('Frames need to be at least ' + fmt(S.unit === 'in' ? 2.54 : 2)); return; }
+    if (w < 2 || h < 2){ toast('Frames need to be at least ' + fmt(UNIT[S.unit].min)); return; }
     fieldErr(['nW','nH'], '');
     const color = (document.querySelector('#nColor input:checked') || {}).value || 'black';
     const name = $('nName').value.trim().slice(0, 60);
     const mat = $('nMat').checked;
     if (edit){
       const id = edit;
-      change(() => { const f = byId(id); if (!f) return; Object.assign(f, {w, h, color, mat, name, art:nArtUrl}); f.sample = f.sug = false; if (f.placed){ f.x = clamp(f.x, 0, S.wall.w - f.w); f.y = clamp(f.y, 0, S.wall.h - f.h); } });
+      change(() => { const f = byId(id); if (!f) return; Object.assign(f, {w, h, color, mat, name, art:nArtUrl}); f.sample = f.sug = false; if (f.placed) clampIn(f); });
       if (own) toast(withWarning('Frame updated'));
       resetForm(); backTo(id); return;
     }
@@ -1132,7 +1148,7 @@ function bind(){
       for (let i = 0; i < q; i++){
         const f = {id:uid(), name: name || (nArtUrl ? 'Art' : 'Frame') + ' ' + sz(w, h), w, h, color, mat, art:nArtUrl, placed:false, x:0, y:0, locked:false};
         S.frames.push(f);
-        if (put){ const r = freeSpot(f); if (r.clash) left++; else { f.x = r.x; f.y = r.y; f.placed = true; } }
+        if (put && putUp(f)) left++;
       }
       S.count = Math.max(S.count, S.frames.filter(f => f.placed).length);
     });
@@ -1150,10 +1166,10 @@ function bind(){
     if (a === 'edit') return startEdit(f);
     change(() => {
       if (a === 'place'){
-        if (f.placed){ f.placed = false; f.locked = false; if (sel === id) sel = null; }
-        else { const r = freeSpot(f); f.x = r.x; f.y = r.y; f.placed = true; clash = r.clash; sel = id; S.count = Math.max(S.count, S.frames.filter(x => x.placed).length); }
+        if (f.placed){ takeDown(f); if (sel === id) sel = null; }
+        else { clash = putUp(f, true); sel = id; S.count = Math.max(S.count, S.frames.filter(x => x.placed).length); }
       }
-      if (a === 'lock'){ f.locked = !f.locked; if (f.locked && !f.placed){ const r = freeSpot(f); f.x = r.x; f.y = r.y; f.placed = true; clash = r.clash; } }
+      if (a === 'lock'){ f.locked = !f.locked; if (f.locked && !f.placed) clash = putUp(f, true); }
       if (a === 'dup'){ const c = {...f, id:uid(), placed:false, locked:false, name:f.name}; S.frames.splice(S.frames.indexOf(f) + 1, 0, c); }
       if (a === 'del'){ gone = f.name || 'Frame'; S.frames = S.frames.filter(x => x.id !== id); if (sel === id) sel = null; if (edit === id) resetForm(); }
     });
@@ -1165,15 +1181,15 @@ function bind(){
   };
 
   $('sLock').onclick = () => { const id = sel; change(() => { const f = byId(id); if (f) f.locked = !f.locked; }); };
-  $('sRot').onclick = () => { const id = sel; change(() => { const f = byId(id); if (!f) return; const cx = f.x + f.w / 2, cy = f.y + f.h / 2; [f.w, f.h] = [f.h, f.w]; f.x = clamp(cx - f.w / 2, 0, S.wall.w - f.w); f.y = clamp(cy - f.h / 2, 0, S.wall.h - f.h); }); };
-  $('sOff').onclick = () => { const id = sel; change(() => { const f = byId(id); if (f){ f.placed = false; f.locked = false; } sel = null; }); };
+  $('sRot').onclick = () => { const id = sel; change(() => { const f = byId(id); if (!f) return; const cx = f.x + f.w / 2, cy = f.y + f.h / 2; [f.w, f.h] = [f.h, f.w]; f.x = cx - f.w / 2; f.y = cy - f.h / 2; clampIn(f); }); };
+  $('sOff').onclick = () => { const id = sel; change(() => { const f = byId(id); if (f) takeDown(f); sel = null; }); };
   const typedPos = (id, show, set) => { $(id).onchange = e => {
     const fid = sel, v = e.target.value;
     if (v !== '') change(() => { const f = byId(fid); if (f) set(f, toCm(v)); });
     const f = byId(fid); if (f) e.target.value = num(show(f));
   }; };
-  typedPos('sX', f => f.x, (f, v) => { f.x = clamp(v, 0, S.wall.w - f.w); });
-  typedPos('sY', f => S.wall.h - f.y, (f, v) => { f.y = clamp(S.wall.h - v, 0, S.wall.h - f.h); });
+  typedPos('sX', f => f.x, (f, v) => { f.x = v; clampIn(f); });
+  typedPos('sY', f => S.wall.h - f.y, (f, v) => { f.y = S.wall.h - v; clampIn(f); });
 
   // dragging
   const wall = $('wall');
@@ -1228,10 +1244,10 @@ function bind(){
     // the rest act on the selected frame, so leave them alone while another control has focus
     if (t !== document.body && !(t.closest && t.closest('#stage,#selbar'))) return;
     const f = sel && byId(sel); if (!f || !f.placed) return;
-    const st = (e.shiftKey ? 5 : 1) * (S.unit === 'in' ? CM_IN / 4 : 1);
+    const st = (e.shiftKey ? 5 : 1) * UNIT[S.unit].step;
     const d = {ArrowLeft:[-st, 0], ArrowRight:[st, 0], ArrowUp:[0, -st], ArrowDown:[0, st]}[e.key];
-    if (d && !f.locked){ e.preventDefault(); change(() => { f.x = clamp(f.x + d[0], 0, S.wall.w - f.w); f.y = clamp(f.y + d[1], 0, S.wall.h - f.h); }); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && !f.locked){ e.preventDefault(); change(() => { f.placed = false; sel = null; }); }
+    if (d && !f.locked){ e.preventDefault(); change(() => { f.x += d[0]; f.y += d[1]; clampIn(f); }); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && !f.locked){ e.preventDefault(); change(() => { takeDown(f); sel = null; }); }
     else if (e.key.toLowerCase() === 'l'){ change(() => { f.locked = !f.locked; }); }
   });
 
@@ -1240,7 +1256,7 @@ function bind(){
 }
 function keepIn(){
   S.wall.w = clamp(S.wall.w, 30, 3000); S.wall.h = clamp(S.wall.h, 30, 3000);
-  for (const f of S.frames) if (f.placed){ f.x = clamp(f.x, 0, Math.max(0, S.wall.w - f.w)); f.y = clamp(f.y, 0, Math.max(0, S.wall.h - f.h)); }
+  for (const f of S.frames) if (f.placed) clampIn(f);
   S.furn.w = Math.min(S.furn.w, S.wall.w); S.furn.h = Math.min(S.furn.h, Math.max(5, S.wall.h - 20));
 }
 function snapPos(f, nx, ny){
