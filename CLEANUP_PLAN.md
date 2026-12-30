@@ -22,7 +22,6 @@ Findings marked **(reproduced)** were confirmed in headless Chromium against the
   1. At the top of the `pointerdown` handler add `if (dragging) return;`.
   2. Hoist the drag cleanup into one `end(commitIt)` function and also call it on `lostpointercapture`.
   3. In the `document` `keydown` handler add `if (dragging) return;` as the first line.
-  4. In `cloudInit()`, skip the `S = st … render()` replacement while `dragging` (retry after the drag ends).
 
 ### B2. Right and middle mouse buttons start a drag (reproduced)
 - **Severity:** Medium
@@ -33,7 +32,7 @@ Findings marked **(reproduced)** were confirmed in headless Chromium against the
 ### B3. One bad value in saved data bricks the app permanently (reproduced)
 - **Severity:** High
 - **Location:** `index.html`, `fix()` (~478), `artUrl()` (~455), `start()` (~1318)
-- **Problem:** `fix()` checks only that `wall` exists and `frames` is an array. A non-string `art` or `wall.photo` throws in `artUrl` (`a.startsWith is not a function`) and a non-string `furn.kind` throws in `renderIdeas`; both leave a blank app, and because the bad state stays in `localStorage` every reload fails the same way. The same path handles cloud state and the old-address handoff.
+- **Problem:** `fix()` checks only that `wall` exists and `frames` is an array. A non-string `art` or `wall.photo` throws in `artUrl` (`a.startsWith is not a function`) and a non-string `furn.kind` throws in `renderIdeas`; both leave a blank app, and because the bad state stays in `localStorage` every reload fails the same way. The same path handles the old-address handoff.
 - **Fix:**
   1. In `fix()`, coerce every field: `wall.w`/`wall.h` to finite numbers clamped to 30–3000 cm (defaults 300/250); `wall.color` must match `/^#[0-9a-f]{6}$/i` else `'#e7ded3'`; `wall.photo` and each `f.art` must be strings else `null`; `furn` gets `on: !!on`, `kind` restricted to the keys of `FURN_SVG` (else `'Sofa'`), numeric `w`/`h`; `gap` and `count` finite and non-negative; each frame gets `placed: !!placed`, `locked: !!locked`, `name: String(name || '').slice(0, 60)`, `mat: !!mat`; drop entries of `frames` that are not objects; make ids unique.
   2. In `artUrl`, start with `if (typeof a !== 'string') return null;`.
@@ -47,8 +46,8 @@ Findings marked **(reproduced)** were confirmed in headless Chromium against the
 
 ### B5. The edit form can point at a frame that no longer exists
 - **Severity:** Medium
-- **Location:** `index.html`: `undo()`, `redo()`, `clearAll` handler, the "Try this" handler in `renderIdeas()`, `cloudInit()`; consumer is the `nAdd` handler (~1169)
-- **Problem:** `edit` and `sel` live outside `S`. Only `undo()` and the inventory delete clean them up. If the frame being edited disappears another way (redo, "Clear and start my own", "Try this", cloud replace), "Save changes" does nothing but still toasts "Frame updated".
+- **Location:** `index.html`: `undo()`, `redo()`, `clearAll` handler, the "Try this" handler in `renderIdeas()`; consumer is the `nAdd` handler (~1169)
+- **Problem:** `edit` and `sel` live outside `S`. Only `undo()` and the inventory delete clean them up. If the frame being edited disappears another way (redo, "Clear and start my own", "Try this"), "Save changes" does nothing but still toasts "Frame updated".
 - **Fix:** At the top of `render()` add `if (sel && !byId(sel)) sel = null; if (edit && !byId(edit)) resetForm();`. Remove the now-redundant check in `undo()`. In the `nAdd` edit branch, toast only if the frame was found.
 
 ### B6. A second tab silently overwrites the first
@@ -89,7 +88,7 @@ Findings marked **(reproduced)** were confirmed in headless Chromium against the
 - **Severity:** Medium
 - **Location:** `index.html`: `cloudInit()`, `flush()`, `stripLocal()`, globals `db`/`docRef`/`assets`/`cloudOk`/`cloudBusy`/`cloudDirty`/`cloudTimer`, the `assets` branch of `storeImage()`, the `/_blob/` and `https://` cases in `artUrl()`, the `hot` hooks in `start()` and the last line of the script, and `<meta name="claude:search">`
 - **Problem:** All of it depends on `window.claude`, which only exists inside a Claude artifact. On Vercel it is about 60 lines of unreachable code, and it has its own bug: `flush()` clears `cloudDirty` before the write and never restores it on failure, so a failed cloud save is not retried.
-- **Fix:** **Owner decision needed first.** If the tool is no longer published as a Claude artifact, delete everything listed and reduce `artUrl` to `gen:` and `data:image/` only. If it is still published, keep it and fix `flush()` by setting `cloudDirty = true` in the `catch` and retrying with `setTimeout(flush, 5000)`.
+- **Fix:** The owner has confirmed the tool is Vercel-only. Delete everything listed. `persist()` becomes `S.t = Date.now(); saveLocal();`. `storeImage()` always takes the `toDataURL` path (drop the `assets ? max : …` ternary and keep the 1000 px cap). `start()` takes no argument and is called directly on the last line. Reduce `artUrl` to `gen:` and `data:image/` only. The only remaining writer of `note()` is `saveLocal()`.
 
 ### D2. Dead CSS
 - **Severity:** Low
@@ -129,7 +128,6 @@ Findings marked **(reproduced)** were confirmed in headless Chromium against the
   3. In `start()`, `await imgLoadAll()` before the first render. Migrate once: for any `data:` URL found in a loaded state, call `imgPut` and replace it with the reference, then save.
   4. After each `persist()`, delete IndexedDB entries not referenced by `S` or by any snapshot in `hist`/`fut`.
   5. If IndexedDB is unavailable, keep `data:` URLs in `S` as today, so the existing quota fallback in `saveLocal()` still applies.
-  6. Leave `stripLocal()` (if D1 keeps the cloud code) stripping `img:` references as it strips `data:` ones.
 
 ### A2. Every change redraws all four panels
 - **Severity:** Medium
@@ -178,8 +176,8 @@ No injection path was found: every user string reaching `innerHTML` goes through
 ### S2. Stored state can load images from any HTTPS host
 - **Severity:** Low
 - **Location:** `index.html`, `artUrl()` (~458)
-- **Problem:** Any `https://` URL in saved state is used as a background image. It only matters for tampered storage, but there is no reason to allow it once D1 is settled.
-- **Fix:** Covered by D1 (drop the `https://` case) or, if cloud stays, restrict to the asset host returned by `assets.upload`.
+- **Problem:** Any `https://` URL in saved state is used as a background image. It only matters for tampered storage, but nothing legitimate produces such a URL once D1 is done.
+- **Fix:** Covered by D1 (drop the `https://` and `/_blob/` cases).
 
 ### S3. Storage is written synchronously on every keystroke
 - **Severity:** Medium
@@ -219,8 +217,8 @@ Work on one commit at a time. After each, open `index.html` in a browser and che
 **Commit 4: Remove dead code**
 - [ ] D2: dead and duplicated CSS, with before/after screenshots
 - [ ] D3: `opts`, `kind`, `S.sample`
-- [ ] D1: **only after the owner answers.** Either delete the cloud and hot-reload code, or keep it and fix the `flush()` retry
-- [ ] S2: narrow `artUrl()` to match the D1 outcome
+- [ ] D1: delete the cloud and hot-reload code and the `claude:search` meta tag
+- [ ] S2: narrow `artUrl()` to `gen:` and `data:image/`
 
 **Commit 5: Deduplicate helpers** (no behaviour change)
 - [ ] A5: `clampIn`, `putUp`, `takeDown`, `placedSorted`, `TABS`, `ICON.lock`, `UNIT` table, delegated handlers
